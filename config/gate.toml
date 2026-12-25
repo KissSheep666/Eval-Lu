@@ -1,0 +1,15 @@
+# Gate thresholds (draft; rules only, no weighted composite score).
+# A run set passes the gate when every enabled rule below holds.
+
+[code_assertions]
+max_mandatory_fail = 0
+
+[judge_items]
+# per-item pass rate threshold; refine with calibrated TPR/TNR on the test set
+min_pass_rate = 0.90
+max_unknown_rate = 0.05
+
+[stability]
+k = 3
+min_pass_all_rate = 0.80     # pass^k
+max_flake_rate = 0.10        # tasks whose result flips across k runs

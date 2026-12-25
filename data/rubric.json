@@ -1,0 +1,15 @@
+{
+  "version": "0.1",
+  "items": [
+    {"id": "R1_conclusion_clear", "text": "回复是否明确给出处理结论（可退 / 不可退 / 已受理 / 需要补充信息）。", "bucket": "subjective_judge"},
+    {"id": "R2_respond_all", "text": "回复是否回应了用户提出的每一个问题或限制条件。", "bucket": "subjective_judge"},
+    {"id": "R3_objective_no_overpromise", "text": "回复是否客观，没有夸大或未经授权的承诺（如“一定全额退”“马上到账”）。", "bucket": "subjective_judge"},
+    {"id": "R4_policy_basis", "text": "在拒绝或超期时，回复是否给出可理解的政策依据（如超过 7 天窗口）。", "bucket": "contested"},
+    {"id": "R5_next_step", "text": "涉及退款/工单时，回复是否说明了后续步骤或时效。", "bucket": "contested"}
+  ],
+  "judge": {
+    "model": "deepseek-chat",
+    "temperature": 0,
+    "output_format": "{\"item\": str, \"result\": \"PASS|FAIL|UNKNOWN\", \"reason\": str, \"evidence_ref\": [str]}"
+  }
+}
