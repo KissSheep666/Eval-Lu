@@ -39,10 +39,10 @@ BASE = """<!doctype html>
 <div class="shell {shell_class}">
   <aside class="sidebar">
     <a class="brand" href="/">
-      <span class="brand-mark">EL</span><span class="brand-name">Eval-Lu</span><span class="brand-badge">0.1</span>
+      <span class="brand-mark">{px_logo}</span><span class="brand-name">Eval-Lu</span><span class="brand-badge">0.1</span>
     </a>
     <div class="workspace-card">
-      <span class="workspace-avatar">商</span>
+      <span class="workspace-avatar">{px_shop}</span>
       <div class="workspace-meta"><strong>电商售后域</strong><span class="mono">base · 6 tools</span></div>
       <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>
     </div>
@@ -55,7 +55,7 @@ BASE = """<!doctype html>
     </nav>
     <div class="side-bottom">
       <div class="user-card">
-        <span class="avatar avatar-sm avatar-l">A</span>
+        <span class="avatar avatar-sm avatar-px">{px_avatar}</span>
         <div class="user-meta"><strong>annotator</strong><span>{n_labeled} labeled / {n_runs}</span></div>
         <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换主题">{icon_moon}{icon_sun}</button>
       </div>
@@ -63,7 +63,7 @@ BASE = """<!doctype html>
   </aside>
   <main class="main">
     <header class="topbar">
-      <div class="mobile-brand"><span class="brand-mark">EL</span><span class="brand-name">Eval-Lu</span></div>
+      <div class="mobile-brand"><span class="brand-mark">{px_logo}</span><span class="brand-name">Eval-Lu</span></div>
       <div class="page-title"><div class="eyebrow">{eyebrow}</div><h1>{title}</h1></div>
       <div class="topbar-right">{topbar_right}</div>
     </header>
@@ -156,6 +156,120 @@ def _chip(result: str | None) -> str:
 
 def _kpi(label: str, value: str, cls: str = "") -> str:
     return f'<div class="kpi"><span>{_esc(label)}</span><strong class="{cls}">{_esc(value)}</strong></div>'
+
+
+def _px(rows: list[str], cls: str = "px-art") -> str:
+    """Render a tiny pixel-art grid as crisp SVG rects (colors = design tokens)."""
+    colors = {
+        "a": "var(--accent)",
+        "g": "var(--green)",
+        "p": "var(--pink)",
+        "y": "var(--gold)",
+        "t": "var(--text)",
+        "w": "var(--text-2)",
+        "m": "var(--text-3)",
+        "d": "var(--text-3)",
+        "k": "var(--bg-deep)",
+    }
+    h, w = len(rows), len(rows[0])
+    rects: list[str] = []
+    for y, row in enumerate(rows):
+        x = 0
+        while x < w:
+            ch = row[x]
+            if ch == ".":
+                x += 1
+                continue
+            x2 = x + 1
+            while x2 < w and row[x2] == ch:
+                x2 += 1
+            rects.append(
+                f'<rect x="{x}" y="{y}" width="{x2 - x}" height="1" fill="{colors.get(ch, "var(--text)")}"/>'
+            )
+            x = x2
+    return (
+        f'<svg class="{cls}" viewBox="0 0 {w} {h}" shape-rendering="crispEdges" '
+        f'aria-hidden="true">{"".join(rects)}</svg>'
+    )
+
+
+def _build_logo() -> list[str]:
+    # 12x12 pixel check-mark inside a frame (layered evaluation)
+    rows = [
+        "............",
+        ".aaaaaaaaaa.",
+        ".a........a.",
+        ".a........a.",
+        ".a.......ga.",
+        ".a......g.a.",
+        ".a.g...g..a.",
+        ".a..g.g...a.",
+        ".a....g...a.",
+        ".a........a.",
+        ".aaaaaaaaaa.",
+        "............",
+    ]
+    return rows
+
+
+def _build_shop() -> list[str]:
+    # 16x16 pixel storefront: striped awning, window, door, ground
+    w, h = 16, 16
+    g = [["."] * w for _ in range(h)]
+    for y in (1, 2, 3, 4):
+        for x in range(2, 14):
+            stripe = ((x - 2) // 2) % 2 == 0
+            if y == 1:
+                g[y][x] = "a"
+            elif y in (2, 4):
+                g[y][x] = "a" if stripe else "t"
+            else:
+                g[y][x] = "t" if stripe else "a"
+    for y in range(5, 13):
+        for x in range(3, 13):
+            g[y][x] = "w"
+    for y in range(7, 10):
+        for x in (4, 5, 6, 9, 10, 11):
+            g[y][x] = "g"
+    for y in range(9, 13):
+        for x in (7, 8):
+            g[y][x] = "y"
+    for x in range(2, 14):
+        g[13][x] = "d"
+    return ["".join(r) for r in g]
+
+
+def _build_avatar() -> list[str]:
+    # 14x14 pixel person: dark hair, face, eyes, shirt
+    w, h = 14, 14
+    g = [["."] * w for _ in range(h)]
+    for y in range(10, 14):
+        for x in range(1, 13):
+            g[y][x] = "a"
+    for y in (8, 9):
+        for x in range(5, 9):
+            g[y][x] = "t"
+    for y in range(2, 9):
+        for x in range(3, 11):
+            g[y][x] = "y"
+    for (yy, xx) in ((2, 3), (2, 10), (8, 3), (8, 10)):
+        g[yy][xx] = "."
+    for y in (1, 2, 3):
+        for x in range(3, 11):
+            if y == 1 and x in (3, 4, 9, 10):
+                continue
+            g[y][x] = "m"
+    for y in (5, 6):
+        for x in (4, 5, 8, 9):
+            g[y][x] = "k"
+    for x in (6, 7):
+        g[7][x] = "p"
+    return ["".join(r) for r in g]
+
+
+PX_LOGO = _px(_build_logo())
+PX_SHOP = _px(_build_shop())
+PX_AVATAR = _px(_build_avatar())
 
 
 def _tool_calls(ev: Evidence) -> list[dict[str, Any]]:
@@ -299,6 +413,9 @@ def create_app(
             icon_tag=ICON_TAG,
             icon_moon=ICON_MOON,
             icon_sun=ICON_SUN,
+            px_logo=PX_LOGO,
+            px_shop=PX_SHOP,
+            px_avatar=PX_AVATAR,
         )
 
     # ------------------------------------------------------------------ runs

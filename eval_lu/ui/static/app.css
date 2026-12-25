@@ -483,3 +483,32 @@ details.state-details[open] > summary { border-bottom: 1px solid var(--border); 
   .choice span,
   .btn-contrast { min-height: 36px; }
 }
+
+/* ============ Pixel-art marks (replace letter avatars) ============ */
+.brand-mark {
+  padding: 2px;
+  background: var(--layer-2);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.brand-mark .px-art,
+.workspace-avatar .px-art,
+.avatar-px .px-art {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.workspace-avatar {
+  padding: 2px;
+  background: var(--layer-2);
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+.avatar-px {
+  padding: 3px;
+  background: var(--layer-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: none;
+}
+.mobile-brand .brand-mark { width: 24px; height: 24px; }
