@@ -1,8 +1,8 @@
-"""Local Flask UI: runs feed, annotation page, evidence detail, report page.
+"""Local Flask UI: runs table, split-view annotation, report dashboard.
 
-Visual language follows the opencode-x-ui kit (tokens.css + components.css):
-dark-first, pure-black canvas, glass topbar, 16px cards, pill controls.
-Not the thesis contribution -- one Python file plus static assets.
+Visual language follows the opencode-x-ui kit (tokens + components), while the
+layout follows common LLM-eval platforms: sidebar nav + main work area, a
+trace table for runs, and a split-screen annotation view (evidence | rubric).
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from ..contracts import Evidence, Label, read_jsonl, Verdict
+from ..contracts import Evidence, Label, Verdict, read_jsonl
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -36,7 +36,7 @@ BASE = """<!doctype html>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
-<div class="app">
+<div class="shell {shell_class}">
   <aside class="sidebar">
     <a class="brand" href="/">
       <span class="brand-mark">EL</span><span class="brand-name">Eval-Lu</span><span class="brand-badge">0.1</span>
@@ -47,10 +47,11 @@ BASE = """<!doctype html>
       <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>
     </div>
     <nav class="side-nav">
-      <div class="nav-label">Workspace</div>
+      <div class="nav-label">Evaluations</div>
       <a class="nav-item {nav_runs}" href="/">{icon_runs}<span>Runs</span><span class="nav-count">{n_runs}</span></a>
+      <a class="nav-item {nav_queue}" href="/label-queue">{icon_tag}<span>Label queue</span><span class="nav-count">{n_todo}</span></a>
+      <div class="nav-label">Insights</div>
       <a class="nav-item {nav_report}" href="/report">{icon_report}<span>Report</span></a>
-      <a class="nav-item" href="/label-queue">{icon_tag}<span>Label queue</span></a>
     </nav>
     <div class="side-bottom">
       <div class="user-card">
@@ -68,9 +69,7 @@ BASE = """<!doctype html>
     </header>
     {content}
   </main>
-  <aside class="rail">
-    <div class="rail-inner">{rail}</div>
-  </aside>
+  {panel}
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
@@ -155,6 +154,10 @@ def _chip(result: str | None) -> str:
     return '<span class="chip">NO VERDICT</span>'
 
 
+def _kpi(label: str, value: str, cls: str = "") -> str:
+    return f'<div class="kpi"><span>{_esc(label)}</span><strong class="{cls}">{_esc(value)}</strong></div>'
+
+
 def _tool_calls(ev: Evidence) -> list[dict[str, Any]]:
     return [e for e in (ev.trace or []) if e.get("type") == "tool_call"]
 
@@ -163,9 +166,38 @@ def _llm_calls(ev: Evidence) -> list[dict[str, Any]]:
     return [e for e in (ev.trace or []) if e.get("type") == "llm_call"]
 
 
-def _short(value: Any, limit: int = 140) -> str:
+def _short(value: Any, limit: int = 160) -> str:
     text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
     return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _trace_rows(ev: Evidence) -> str:
+    rows: list[str] = []
+    for e in ev.trace or []:
+        kind = e.get("type")
+        seq = _esc(e.get("seq"))
+        if kind == "tool_call":
+            rows.append(
+                f'<div class="trace-row"><span class="trace-kind call">CALL</span><span class="trace-name">#{seq} {_esc(e.get("name"))}</span>'
+                f'<span class="trace-args">{_esc(_short(e.get("args"), 200))}</span></div>'
+            )
+        elif kind == "tool_result":
+            rows.append(
+                f'<div class="trace-row"><span class="trace-kind result">RES</span><span class="trace-name">#{seq} {_esc(e.get("name"))}</span>'
+                f'<span class="trace-args">{_esc(_short(e.get("result"), 200))}</span></div>'
+            )
+        elif kind == "llm_call":
+            lat = e.get("latency_ms")
+            rows.append(
+                f'<div class="trace-row"><span class="trace-kind llm">LLM</span><span class="trace-name">#{seq} {_esc(e.get("name"))}</span>'
+                f'<span class="trace-args">{_esc(f"{lat} ms" if lat else "cached")}</span></div>'
+            )
+        elif kind == "final":
+            rows.append(
+                f'<div class="trace-row"><span class="trace-kind final">FINAL</span><span class="trace-name">#{seq}</span>'
+                f'<span class="trace-args">{_esc(_short(e.get("content"), 220))}</span></div>'
+            )
+    return "".join(rows) or '<div class="trace-row"><span class="trace-args">no events</span></div>'
 
 
 def create_app(
@@ -174,7 +206,7 @@ def create_app(
     rubric_path: Path | None = None,
     report_dir: Path | None = None,
 ):
-    from flask import Flask, abort, redirect, render_template_string, request, url_for
+    from flask import Flask, abort, redirect, request, url_for
 
     root = Path(__file__).resolve().parents[2]
     runs_dir = Path(runs_dir or root / "runs" / "default")
@@ -183,12 +215,6 @@ def create_app(
     report_dir = Path(report_dir or root / "reports" / "latest")
 
     app = Flask(__name__, static_folder=str(STATIC_DIR), static_url_path="/static")
-
-    def load_task_messages() -> dict[str, str]:
-        p = root / "data" / "tasks.jsonl"
-        if not p.exists():
-            return {}
-        return {r["task_id"]: r.get("user_message", "") for r in read_jsonl(str(p))}
 
     def load_evidence() -> list[Evidence]:
         p = runs_dir / "evidence.jsonl"
@@ -205,6 +231,21 @@ def create_app(
         if not labels_path.exists():
             return {}
         return {l.run_id: l for l in (Label.from_dict(r) for r in read_jsonl(str(labels_path)))}
+
+    def load_formatted() -> dict[str, dict]:
+        p = report_dir / "report.json"
+        if not p.exists():
+            return {}
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except json.JSONDecodeError:
+            return {}
+
+    def load_task_messages() -> dict[str, str]:
+        p = root / "data" / "tasks.jsonl"
+        if not p.exists():
+            return {}
+        return {r["task_id"]: r.get("user_message", "") for r in read_jsonl(str(p))}
 
     def load_results() -> dict[str, str]:
         p = runs_dir / "verdicts.jsonl"
@@ -227,70 +268,30 @@ def create_app(
     def find(run_id: str) -> Evidence | None:
         return next((e for e in load_evidence() if e.run_id == run_id), None)
 
-    def rail_overview(evs: list[Evidence], results: dict[str, str], labels: dict[str, Label]) -> str:
-        n = len(evs)
-        counts = {"PASS": 0, "FAIL": 0, "INCONCLUSIVE": 0, "NONE": 0}
-        for e in evs:
-            counts[results.get(e.run_id, "NONE")] += 1
-        passed = counts["PASS"]
-        rate = (passed / n * 100.0) if n else 0.0
-        labeled = sum(1 for e in evs if e.run_id in labels)
-        bar = max(0.0, min(100.0, rate))
-        card = f"""
-        <div class="card">
-          <div class="card-head"><h3>Run overview</h3><span class="pill-select">{n} runs</span></div>
-          <div class="usage-big"><strong>{rate:.1f}%</strong><span>deterministic pass rate</span></div>
-          <div class="progress"><span style="--w:{bar:.1f}%"></span></div>
-          <div class="usage-meta"><span>{passed} pass</span><span>{counts['FAIL']} fail</span><span>{counts['INCONCLUSIVE']} inconclusive</span></div>
-          <div class="usage-grid">
-            <div><span>pass</span><strong>{counts['PASS']}</strong></div>
-            <div><span>fail</span><strong>{counts['FAIL']}</strong></div>
-            <div><span>labeled</span><strong>{labeled}/{n}</strong></div>
-          </div>
-        </div>"""
-        legend = """
-        <div class="card">
-          <div class="card-head"><h3>Verdict legend</h3></div>
-          <div class="legend-list">
-            <div class="legend-row"><span class="chip pass">PASS</span><span class="legend-text">所有 mandatory 断言通过</span></div>
-            <div class="legend-row"><span class="chip fail">FAIL</span><span class="legend-text">任一 mandatory 断言失败</span></div>
-            <div class="legend-row"><span class="chip unknown">UNKNOWN</span><span class="legend-text">证据不足 / 判官分歧</span></div>
-          </div>
-        </div>"""
-        items = load_rubric()
-        rubric_rows = "".join(
-            f'<div class="trend-item"><span class="trend-idx">{_esc(i + 1)}</span>'
-            f'<div class="trend-body"><span class="trend-name mono">{_esc(it["id"])}</span>'
-            f'<span class="trend-meta">{_esc(it["text"])}</span></div></div>'
-            for i, it in enumerate(items)
-        )
-        rubric_card = f"""
-        <div class="card">
-          <div class="card-head"><h3>Rubric items</h3><span class="pill-select">binary judge</span></div>
-          <div class="trends-list">{rubric_rows}</div>
-        </div>"""
-        source = f'<div class="rail-footer">runs dir · <span class="mono">{_esc(runs_dir)}</span><br>eval-lu 0.1 · opencode-x-ui kit</div>'
-        return card + legend + rubric_card + source
-
     def base(
         *,
         title: str,
         eyebrow: str,
         content: str,
-        rail: str = "",
+        panel: str = "",
         nav: str = "runs",
         topbar_right: str = "",
     ) -> str:
         evs = load_evidence()
         labels = load_labels()
+        n = len(evs)
+        todo = sum(1 for e in evs if e.run_id not in labels)
         return BASE.format(
             title=_esc(title),
             eyebrow=_esc(eyebrow),
             content=content,
-            rail=rail or rail_overview(evs, load_results(), labels),
+            panel=panel,
+            shell_class="with-panel" if panel else "",
             nav_runs="active" if nav == "runs" else "",
             nav_report="active" if nav == "report" else "",
-            n_runs=len(evs),
+            nav_queue="active" if nav == "queue" else "",
+            n_runs=n,
+            n_todo=todo,
             n_labeled=len(labels),
             topbar_right=topbar_right,
             icon_runs=ICON_RUNS,
@@ -306,62 +307,46 @@ def create_app(
         evs = load_evidence()
         labels = load_labels()
         results = load_results()
-        posts: list[str] = []
+        counts = {"PASS": 0, "FAIL": 0, "INCONCLUSIVE": 0}
         for ev in evs:
-            av_cls, av_text = _avatar(ev.config)
+            counts[results.get(ev.run_id, "INCONCLUSIVE")] += 1
+        rate = (counts["PASS"] / len(evs) * 100.0) if evs else 0.0
+        kpis = "".join(
+            [
+                _kpi("pass rate", f"{rate:.1f}%", "v-pass"),
+                _kpi("pass / fail", f"{counts['PASS']} / {counts['FAIL']}", ""),
+                _kpi("labeled", f"{len(labels)} / {len(evs)}", "v-accent"),
+                _kpi("queue todo", str(max(0, len(evs) - len(labels))), "v-gold"),
+            ]
+        )
+        rows: list[str] = []
+        for ev in evs:
             res = results.get(ev.run_id)
             lab = labels.get(ev.run_id)
             lab_chip = f'<span class="chip draft">labeled: {_esc(lab.overall or "?")}</span>' if lab else '<span class="chip">unlabeled</span>'
             calls = _tool_calls(ev)
-            lcalls = _llm_calls(ev)
-            log_line = "no tool calls"
-            if calls:
-                last = calls[-1]
-                log_line = f"#{last.get('seq')} {last.get('name')}({_short(last.get('args'), 90)})"
-            elif ev.final_reply:
-                log_line = _short(ev.final_reply, 110)
-            reply = _short(ev.final_reply, 320)
-            model = ev.meta.get("model") or ev.config
+            reply = _short(ev.final_reply or "", 140)
             search_blob = f"{ev.run_id} {ev.task_id} {ev.config} {ev.final_reply}".lower()
-            res_attr = res or "none"
-            labeled_attr = "1" if lab else "0"
-            posts.append(f"""
-            <article class="post run-post" data-result="{res_attr}" data-labeled="{labeled_attr}" data-search="{_esc(search_blob)}">
-              <div class="avatar {av_cls}">{_esc(av_text)}</div>
-              <div class="post-main">
-                <div class="post-head">
-                  <a class="post-name mono" href="/label/{_esc(ev.run_id)}">{_esc(ev.run_id)}</a>
-                  <span class="post-handle">task {_esc(ev.task_id)} · config {_esc(ev.config)}</span>
-                  <span class="post-time">k{ev.run_index}</span>
-                  <span class="post-chips">{_chip(res)}{lab_chip}</span>
-                </div>
-                <div class="post-text">{_md_inline(reply)}</div>
-                <div class="run-card">
-                  <div class="run-head">
-                    <span class="run-status">{_esc(ev.config)}</span>
-                    <span class="run-id">{_esc(ev.run_id)}</span>
-                    <span class="spacer"></span>
-                    <span class="run-id">{_esc(model)}</span>
-                  </div>
-                  <div class="run-stats">
-                    <div class="run-stat"><span>tool calls</span><strong>{len(calls)}</strong></div>
-                    <div class="run-stat"><span>llm calls</span><strong>{len(lcalls)}</strong></div>
-                    <div class="run-stat"><span>events</span><strong>{len(ev.trace or [])}</strong></div>
-                  </div>
-                  <div class="run-log">{_esc(log_line)}</div>
-                </div>
-                <div class="post-actions">
-                  <a class="btn-contrast" href="/label/{_esc(ev.run_id)}">Label</a>
-                  <a class="btn-contrast" href="/evidence/{_esc(ev.run_id)}">Evidence JSON</a>
-                </div>
-              </div>
-            </article>""")
-        content = f"""
-        <div class="feed">
-          <div class="feed-tools">
+            rows.append(
+                f'<tr class="data-row" data-result="{res or "none"}" data-labeled="{"1" if lab else "0"}" '
+                f'data-search="{_esc(search_blob)}" data-href="/label/{_esc(ev.run_id)}">'
+                f'<td><a class="run-link" href="/label/{_esc(ev.run_id)}">{_esc(ev.run_id)}</a></td>'
+                f'<td class="mono-cell">{_esc(ev.task_id)}</td>'
+                f'<td class="mono-cell">{_esc(ev.config)}</td>'
+                f'<td class="mono-cell">k{ev.run_index}</td>'
+                f'<td>{_chip(res)}</td>'
+                f'<td>{lab_chip}</td>'
+                f'<td class="mono-cell">{len(calls)}</td>'
+                f'<td class="mono-cell">{len(_llm_calls(ev))}</td>'
+                f'<td class="cell-reply" title="{_esc(reply)}">{_esc(reply)}</td>'
+                f"</tr>"
+            )
+        table = f"""
+        <div class="card table-card">
+          <div class="table-toolbar">
             <div class="search-box">
               <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
-              <input id="search" type="search" placeholder="Search runs, tasks, replies (⌘K)" aria-label="Search runs">
+              <input id="search" type="search" placeholder="Search run id, task, reply (⌘K)" aria-label="Search runs">
               <kbd>⌘K</kbd>
             </div>
             <div class="segmented" id="filterSeg" role="tablist" aria-label="Filter runs">
@@ -372,13 +357,21 @@ def create_app(
               <button class="seg-item" type="button" data-filter="todo" role="tab" aria-selected="false">Unlabeled</button>
             </div>
           </div>
-          <div class="feed-list" id="feedList">
-            {''.join(posts) or '<div class="empty-state">no evidence yet · run <code class="inline">python -m eval_lu run --configs rules</code></div>'}
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead><tr>
+                <th>run</th><th>task</th><th>config</th><th>k</th><th>result</th><th>label</th><th>tools</th><th>llm</th><th>reply</th>
+              </tr></thead>
+              <tbody>
+                {''.join(rows) or '<tr><td colspan="9" class="empty-state">no evidence yet · run <code class="inline">python -m eval_lu run --configs rules</code></td></tr>'}
+              </tbody>
+            </table>
           </div>
         </div>"""
+        content = f'<div class="content-pad"><div class="kpi-grid">{kpis}</div>{table}</div>'
         return base(
             title="Runs",
-            eyebrow="EVAL-LU / EVIDENCE FEED",
+            eyebrow="EVAL-LU / EVIDENCE",
             content=content,
             nav="runs",
             topbar_right=f'<span class="pill-select">{len(evs)} runs</span>',
@@ -393,16 +386,26 @@ def create_app(
         pretty = json.dumps(ev.to_dict(), ensure_ascii=False, indent=2)
         res = load_results().get(ev.run_id)
         content = f"""
-        <div class="card-stack">
-          <div class="card">
-            <div class="card-head"><h3>{_esc(ev.run_id)}</h3><span class="post-chips">{_chip(res)}
-              <a class="btn-contrast" href="/label/{_esc(ev.run_id)}">Label this run</a>
-              <a class="btn-contrast" href="/">Back</a></span></div>
-            <p class="eyebrow" style="margin-top:8px">EVIDENCE PACKAGE · trace + final state + reply + meta</p>
-          </div>
-          <div class="code-card">
-            <div class="code-head"><span>evidence.json</span><span class="pill-select">read-only</span></div>
-            <pre>{_esc(pretty)}</pre>
+        <div class="content-pad">
+          <div class="card-stack">
+            <div class="card">
+              <div class="card-head">
+                <h3>{_esc(ev.run_id)}</h3>
+                <span class="post-chips">{_chip(res)}
+                  <a class="btn-contrast" href="/label/{_esc(ev.run_id)}">Label this run</a>
+                  <a class="btn-contrast" href="/">Back</a></span>
+              </div>
+              <p class="eyebrow" style="margin-top:8px">EVIDENCE PACKAGE · trace + final state + reply + meta</p>
+            </div>
+            <div class="run-card">
+              <div class="run-head"><span class="run-status">trace</span><span class="run-id">{_esc(ev.run_id)}</span>
+                <span class="spacer"></span><span class="run-id">{len(_tool_calls(ev))} tool calls</span></div>
+              <div class="trace-list">{_trace_rows(ev)}</div>
+            </div>
+            <div class="code-card">
+              <div class="code-head"><span>evidence.json</span><span class="pill-select">read-only</span></div>
+              <pre>{_esc(pretty)}</pre>
+            </div>
           </div>
         </div>"""
         return base(title="Evidence", eyebrow=f"EVIDENCE / {ev.run_id}", content=content, nav="runs")
@@ -413,8 +416,11 @@ def create_app(
         labels = load_labels()
         for ev in load_evidence():
             if ev.run_id not in labels:
-                return redirect(url_for("label_page", run_id=ev.run_id))
-        return redirect(url_for("index"))
+                url = url_for("label_page", run_id=ev.run_id)
+                if request.args.get("saved") == "1":
+                    url += "?saved=1"
+                return redirect(url)
+        return redirect(url_for("index") + ("?saved=1" if request.args.get("saved") == "1" else ""))
 
     @app.get("/label/<run_id>")
     def label_page(run_id: str):
@@ -422,36 +428,16 @@ def create_app(
         if ev is None:
             abort(404)
         items = load_rubric()
-        existing = load_labels().get(run_id)
-        res = load_results().get(ev.run_id)
+        labels = load_labels()
+        existing = labels.get(run_id)
+        results = load_results()
+        res = results.get(run_id)
         user_message = load_task_messages().get(ev.task_id, "")
-
-        rows: list[str] = []
-        for e in ev.trace or []:
-            kind = e.get("type")
-            seq = _esc(e.get("seq"))
-            if kind == "tool_call":
-                rows.append(
-                    f'<div class="trace-row"><span class="trace-kind call">CALL</span><span class="trace-name">#{seq} {_esc(e.get("name"))}</span>'
-                    f'<span class="trace-args">{_esc(_short(e.get("args"), 180))}</span></div>'
-                )
-            elif kind == "tool_result":
-                rows.append(
-                    f'<div class="trace-row"><span class="trace-kind result">RES</span><span class="trace-name">#{seq} {_esc(e.get("name"))}</span>'
-                    f'<span class="trace-args">{_esc(_short(e.get("result"), 180))}</span></div>'
-                )
-            elif kind == "llm_call":
-                rows.append(
-                    f'<div class="trace-row"><span class="trace-kind llm">LLM</span><span class="trace-name">#{seq} {_esc(e.get("name"))}</span>'
-                    f'<span class="trace-args">{_esc(e.get("latency_ms") or "cached")}{" ms" if e.get("latency_ms") else ""}</span></div>'
-                )
-            elif kind == "final":
-                rows.append(
-                    f'<div class="trace-row"><span class="trace-kind final">FINAL</span><span class="trace-name">#{seq}</span>'
-                    f'<span class="trace-args">{_esc(_short(e.get("content"), 180))}</span></div>'
-                )
-        calls = _tool_calls(ev)
-        llm_n = len(_llm_calls(ev))
+        evs = load_evidence()
+        pos = next((i + 1 for i, e in enumerate(evs) if e.run_id == run_id), 1)
+        total = len(evs)
+        labeled_n = len(labels)
+        pct = (labeled_n / total * 100.0) if total else 0.0
         state_pretty = json.dumps(ev.final_state, ensure_ascii=False, indent=2)
 
         item_rows: list[str] = []
@@ -476,63 +462,82 @@ def create_app(
         note = _esc(existing.note if existing else "")
 
         content = f"""
-        <div class="card-stack">
-          <div class="card">
-            <div class="post-head">
-              <span class="avatar avatar-sm avatar-bot" aria-hidden="true">{_esc(ev.config[0].upper())}</span>
-              <span class="post-name mono">{_esc(ev.run_id)}</span>
-              <span class="post-handle">task {_esc(ev.task_id)} · config {_esc(ev.config)}</span>
-              <span class="post-chips">{_chip(res)}</span>
+        <div class="content-pad">
+          <div class="card-stack">
+            <div class="card">
+              <div class="eyebrow">USER MESSAGE</div>
+              <p class="post-text msg-line">{_esc(user_message or ev.task_id)}</p>
             </div>
-            <p class="field-label">user_message</p>
-            <p class="post-text">{_esc(user_message or ev.task_id)}</p>
-          </div>
-
-          <div class="card">
-            <div class="card-head"><h3>Final reply</h3><span class="pill-select">output</span></div>
-            <p class="post-text reply-block">{_md_inline(ev.final_reply or "(empty)")}</p>
-          </div>
-
-          <div class="run-card">
-            <div class="run-head">
-              <span class="run-status">trace</span>
-              <span class="run-id">{_esc(ev.run_id)}</span>
-              <span class="spacer"></span>
-              <span class="run-id">{len(calls)} tool calls · {llm_n} llm calls</span>
+            <div class="card">
+              <div class="card-head"><h3>Final reply</h3><span class="pill-select">output</span></div>
+              <p class="post-text reply-block">{_md_inline(ev.final_reply or "(empty)")}</p>
             </div>
-            <div class="trace-list">{''.join(rows) or '<div class="trace-row"><span class="trace-args">no events</span></div>'}</div>
+            <div class="run-card">
+              <div class="run-head">
+                <span class="run-status">trace</span>
+                <span class="run-id">{_esc(ev.run_id)}</span>
+                <span class="spacer"></span>
+                <span class="run-id">{len(_tool_calls(ev))} tool calls · {len(_llm_calls(ev))} llm calls</span>
+              </div>
+              <div class="trace-list">{_trace_rows(ev)}</div>
+            </div>
+            <details class="code-card state-details">
+              <summary class="code-head"><span>final_state.json</span><span class="pill-select">click to expand</span></summary>
+              <pre>{_esc(state_pretty)}</pre>
+            </details>
           </div>
+        </div>"""
 
-          <div class="code-card">
-            <div class="code-head"><span>final_state.json</span><span class="pill-select">sqlite snapshot</span></div>
-            <pre>{_esc(state_pretty)}</pre>
-          </div>
-
-          <form method="post" action="/label/save" class="card label-form">
+        panel = f"""
+        <aside class="panel">
+          <form method="post" action="/label/save" class="panel-form">
             <input type="hidden" name="run_id" value="{_esc(run_id)}">
-            <div class="card-head">
-              <h3>Human label</h3>
-              <span class="pill-select">{'editing existing' if existing else 'new'}</span>
+            <div class="panel-head">
+              <div>
+                <div class="eyebrow">ANNOTATION · {pos} / {total}</div>
+                <h2 class="panel-title">Label this run</h2>
+              </div>
+              <span class="pill-select">{'editing' if existing else 'new'}</span>
             </div>
-            <div class="rubric-block">{''.join(item_rows)}</div>
-            <div class="field-row">
-              <span class="field-label">overall</span>
+            <div class="card panel-card">
+              <div class="panel-meta-row">
+                <span class="run-id">{_esc(ev.run_id)}</span>{_chip(res)}
+              </div>
+              <div class="panel-meta-sub mono">task {_esc(ev.task_id)} · {_esc(ev.config)} · k{ev.run_index} · {_esc(ev.meta.get("model") or ev.config)}</div>
+              <div class="progress"><span style="--w:{pct:.1f}%"></span></div>
+              <div class="usage-meta"><span>{labeled_n}/{total} labeled</span><span>queue progress</span></div>
+            </div>
+            <div class="card panel-card">
+              <div class="card-head"><h3>Rubric</h3><span class="pill-select">binary judge</span></div>
+              <div class="rubric-block">{''.join(item_rows)}</div>
+            </div>
+            <div class="card panel-card">
+              <div class="card-head"><h3>Overall</h3><span class="pill-select">label</span></div>
               <div class="choice-group" role="radiogroup" aria-label="overall">{overall_choices}</div>
+              <div class="field-row">
+                <label class="field-label" for="annotator">annotator</label>
+                <input class="text-input" id="annotator" name="annotator" value="{annotator}" placeholder="your name">
+              </div>
+              <div class="field-row">
+                <label class="field-label" for="note">note</label>
+                <input class="text-input wide" id="note" name="note" value="{note}" placeholder="optional">
+              </div>
             </div>
-            <div class="field-row">
-              <label class="field-label" for="annotator">annotator</label>
-              <input class="text-input" id="annotator" name="annotator" value="{annotator}" placeholder="your name">
-              <label class="field-label" for="note">note</label>
-              <input class="text-input wide" id="note" name="note" value="{note}" placeholder="optional">
-            </div>
-            <div class="form-actions">
-              <button class="btn-accent" type="submit">Save label</button>
-              <a class="btn-contrast" href="/">Cancel</a>
+            <div class="panel-footer">
+              <button class="btn-accent" type="submit">Save &amp; next</button>
+              <a class="btn-contrast" href="/label-queue">Skip</a>
             </div>
           </form>
-        </div>"""
-        topbar = f'<a class="btn-contrast" href="/">← Runs</a>'
-        return base(title="Label", eyebrow=f"LABEL / {ev.run_id}", content=content, nav="runs", topbar_right=topbar)
+        </aside>"""
+        topbar = '<a class="btn-contrast" href="/">← Runs</a>'
+        return base(
+            title="Label",
+            eyebrow=f"LABEL / {ev.run_id}",
+            content=content,
+            panel=panel,
+            nav="queue",
+            topbar_right=topbar,
+        )
 
     @app.post("/label/save")
     def label_save():
@@ -562,23 +567,47 @@ def create_app(
         with open(labels_path, "w", encoding="utf-8") as fh:
             for l in rest:
                 fh.write(json.dumps(l.to_dict(), ensure_ascii=False) + "\n")
-        return redirect(url_for("index") + "?saved=1")
+        return redirect(url_for("label_queue") + "?saved=1")
 
     # --------------------------------------------------------------- report
     @app.get("/report")
     def report_view():
         md = report_dir / "report.md"
+        rep = load_formatted()
+        st = rep.get("stability", {}) or {}
+        judge = rep.get("judge") or {}
+        code_fail = (rep.get("code") or {}).get("mandatory_fail")
+
+        def pct(v: Any) -> str:
+            return f"{v * 100:.1f}%" if isinstance(v, (int, float)) else "—"
+
+        kpis = "".join(
+            [
+                _kpi("pass^k", pct(st.get("pass_all_rate")), "v-pass"),
+                _kpi("flake rate", pct(st.get("flake_rate")), "v-gold"),
+                _kpi("code FAILs", str(code_fail) if code_fail is not None else "—", "v-fail"),
+                _kpi("judge consensus", pct(judge.get("repeat_consistency")), "v-accent"),
+            ]
+        )
+        gate = rep.get("gate") or {}
+        gate_chip = ""
+        if gate:
+            gate_chip = (
+                '<span class="chip pass">GATE PASSED</span>'
+                if gate.get("passed")
+                else '<span class="chip fail">GATE FAILED</span>'
+            )
         if not md.exists():
             body = '<div class="empty-state">no report yet · run <code class="inline">python -m eval_lu report --gate config/gate.toml</code></div>'
         else:
             body = f'<div class="card report-card">{_md_to_html(md.read_text(encoding="utf-8"))}</div>'
-        content = f'<div class="card-stack">{body}</div>'
+        content = f'<div class="content-pad"><div class="kpi-grid">{kpis}</div><div class="card-stack report-stack">{body}</div></div>'
         return base(
             title="Report",
             eyebrow="EVAL-LU / AGGREGATED REPORT",
             content=content,
             nav="report",
-            topbar_right='<span class="pill-select">no weighted score</span>',
+            topbar_right=gate_chip or '<span class="pill-select">no weighted score</span>',
         )
 
     return app

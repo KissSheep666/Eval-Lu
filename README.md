@@ -58,20 +58,22 @@ uv run python -m eval_lu e3 --judge --repeats 1        # 同时跑真实判官 �
 
 `.env` 已被 `.gitignore` 忽略（模板见 `.env.example`）；代码只读环境变量。
 
-## UI（基于 opencode-x-ui 设计语言）
+## UI（opencode-x-ui 视觉 × 评测平台常见布局）
 
 `uv run python -m eval_lu ui --runs runs/llm_dev` → `http://127.0.0.1:8000/`
 
-- `/`：evidence feed（三栏 248 / 648 / 372；卡片、chip、搜索 ⌘K、All/Pass/Fail/Unlabeled 分段滑动指示器）
-- `/label/<run_id>`：标注页（用户消息 + 最终回复 + trace 时间线 + 终态快照 + 逐条二元 rubric 胶囊选择）
-- `/label-queue`：跳到下一条未标 run
-- `/report`：聚合报告（Markdown 表格渲染成 token 化表格）
-- `/evidence/<run_id>`：证据 JSON
-- 暗/亮主题切换（localStorage），`prefers-reduced-motion` 由组件库降级
+视觉沿用 opencode-x-ui kit（纯黑画布、玻璃顶栏、胶囊控件、16px 卡片）；布局按同类评测平台的做法：
 
-设计产物与验证：`docs/ui/ui-runs-dark-1400.png`、`ui-runs-light-1400.png`、`ui-runs-mobile-390.png`、`ui-label-dark-1400.png`、`ui-report-dark-1400.png`（390px 下 `scrollWidth === clientWidth` 已验证）。
+- **`/` Runs**：侧栏导航 + KPI 条（pass rate / pass-fail / labeled / queue todo）+ 运行表格（Run / Task / Config / k / Result / Label / Tools / LLM / Reply）；行点击进入标注；搜索 ⌘K、分段过滤 All / Pass / Fail / Unlabeled。
+- **`/label/<run_id>`**：左右分栏标注视图——左侧证据（用户消息 / 最终回复 / trace 时间线 / 可折叠终态快照），右侧标注面板（进度条、逐条二元 rubric 胶囊、overall、annotator/note、sticky 的 Save & next / Skip）；保存后自动跳到下一条未标。
+- **`/label-queue`**：跳到下一条未标注 run。
+- **`/report`**：KPI 卡（pass^k / flake rate / code FAILs / judge consensus）+ 门禁 chip + 报告表格。
+- **`/evidence/<run_id>`**：trace + 证据 JSON。
+- 暗/亮主题切换（localStorage），`prefers-reduced-motion` 由组件库降级；390px 下 `scrollWidth === clientWidth`（表格在容器内横向滚动）。
 
-复用的 kit：`tokens.css`、`components.css`、`fonts/`（Inter / OpenMono）来自 opencode-x-ui；新增 `static/app.css`（只用 token，无 raw hex）、`static/app.js`（主题、过滤、搜索、toast）；仅新增了 token `--on-accent`（tokens.css 内）。
+截图：`docs/ui/ui-runs-dark-1400.png`、`ui-runs-light-1400.png`、`ui-runs-mobile-390.png`、`ui-label-dark-1400.png`、`ui-report-dark-1400.png`。
+
+复用 kit 的 `tokens.css`、`components.css`、`fonts/`（Inter / OpenMono）；新增 `static/app.css`（只用 token，无 raw hex）、`static/app.js`（主题、表格过滤/搜索、toast）；仅新增 token `--on-accent`（写在 tokens.css）。
 
 ## 目录
 

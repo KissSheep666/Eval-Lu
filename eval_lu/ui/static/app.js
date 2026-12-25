@@ -26,23 +26,29 @@
     showToast("Label saved");
   }
 
-  // ---- runs feed: segmented filter + search ----
-  var posts = Array.prototype.slice.call(document.querySelectorAll(".run-post"));
-  var feed = document.getElementById("feedList");
+  // ---- runs table: row navigation, segmented filter, search ----
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".data-row"));
   var search = document.getElementById("search");
   var seg = document.getElementById("filterSeg");
   var currentFilter = "all";
 
+  rows.forEach(function (row) {
+    row.addEventListener("click", function (e) {
+      if (e.target.closest("a")) return;
+      if (row.dataset.href) window.location.href = row.dataset.href;
+    });
+  });
+
   function applyFilters() {
-    if (!feed) return;
+    if (!rows.length) return;
     var q = search ? search.value.trim().toLowerCase() : "";
-    posts.forEach(function (p) {
+    rows.forEach(function (row) {
       var okFilter = true;
-      if (currentFilter === "pass") okFilter = p.dataset.result === "PASS";
-      else if (currentFilter === "fail") okFilter = p.dataset.result === "FAIL";
-      else if (currentFilter === "todo") okFilter = p.dataset.labeled === "0";
-      var okSearch = !q || (p.dataset.search || "").indexOf(q) !== -1;
-      p.classList.toggle("is-hidden", !(okFilter && okSearch));
+      if (currentFilter === "pass") okFilter = row.dataset.result === "PASS";
+      else if (currentFilter === "fail") okFilter = row.dataset.result === "FAIL";
+      else if (currentFilter === "todo") okFilter = row.dataset.labeled === "0";
+      var okSearch = !q || (row.dataset.search || "").indexOf(q) !== -1;
+      row.classList.toggle("is-hidden", !(okFilter && okSearch));
     });
   }
 
