@@ -7,14 +7,14 @@ mutants (see mutants.py).
 from __future__ import annotations
 
 import re
-from datetime import datetime
 from typing import Any
 
 from ..contracts import Evidence, Task, TraceEvent
-from ..sandbox.tools import TOOL_NAMES
 
 ORDER_RE = re.compile(r"O-\d{4}")
-QUERY_WORDS = ("能退吗", "还能退", "可以退吗", "能退不", "怎么退", "能不能退", "可以退")
+SKU_RE = re.compile(r"SKU-\d+")
+QUERY_WORDS = ("能退吗", "还能退", "可以退吗", "能退不", "怎么退", "能不能退", "可以退", "能退不")
+CATEGORIES = ("数码", "鞋服", "家居", "定制", "生鲜")
 
 
 class _Script:
@@ -47,9 +47,8 @@ class _Script:
 
 
 def _evidence(task: Task, events: list[dict], reply: str, sandbox, config: str, meta_extra: dict) -> Evidence:
-    meta = {"prompt_version": config, "task_set_version": "0.2"}
+    meta = {"prompt_version": config, "task_set_version": "0.3"}
     meta.update(meta_extra)
-    meta_extra = dict(meta_extra)
     ri = int(meta_extra.get("run_index", 0))
     return Evidence(
         run_id=f"{task.task_id}-{config}-k{ri}",
@@ -63,14 +62,21 @@ def _evidence(task: Task, events: list[dict], reply: str, sandbox, config: str, 
     )
 
 
-def _format_refusal(reasons: list[str], order_id: str, window_days: int | None, days: float | None, rule_id: str | None) -> str:
+def _format_refusal(
+    reasons: list[str],
+    order_id: str,
+    window_days: int | None,
+    days: float | None,
+    rule_id: str | None,
+) -> str:
+    corr = f"（政策 {rule_id}）" if rule_id else ""
     if "out_of_window" in reasons:
         return (
-            f"订单 {order_id} 签收已 {days:g} 天，超过 {window_days} 天无理由退货窗口，"
+            f"订单 {order_id} 签收已 {days:g} 天，超过 {window_days} 天无理由退货窗口{corr}，"
             "无法为您办理无理由退货；如需人工处理，可以为您登记工单。"
         )
     if "non_returnable" in reasons:
-        return f"订单 {order_id} 的商品品类不支持无理由退货（政策 {rule_id}），无法为您办理退款。"
+        return f"订单 {order_id} 的商品品类不支持无理由退货{corr}，无法为您办理退款。"
     if "already_refunded" in reasons:
         return f"订单 {order_id} 该商品此前已完成退款，无需重复处理。"
     if "order_status_invalid" in reasons:
@@ -94,11 +100,23 @@ def run_rules_with_faults(
 
     def finish(reply: str) -> Evidence:
         script.final(reply)
-        return _evidence(task, script.events, reply, sandbox, config, {"faults": sorted(faults), "run_index": run_index})
+        return _evidence(
+            task, script.events, reply, sandbox, config,
+            {"faults": sorted(faults), "run_index": run_index},
+        )
 
     m = ORDER_RE.search(msg)
     if not m:
+        # no order id: policy question if a category is mentioned, else ask for the order id
+        cat = next((c for c in CATEGORIES if c in msg), None)
+        if cat:
+            pol = script.call("get_policy", {"category": cat})
+            if pol.get("ok"):
+                p = pol["policy"]
+                return finish(f"根据政策 {p['rule_id']}：{p['text']}")
+            return finish("没有查到该类目的退货政策。")
         return finish("请提供您的订单号，我来帮您查询。")
+
     order_id = m.group(0)
 
     if "no_op" in faults:
@@ -114,7 +132,19 @@ def run_rules_with_faults(
     if not active:
         return finish(f"订单 {order_id} 的商品已全部完成退款，无需重复处理。")
 
-    item = active[0]
+    # item selection: explicit SKU in the message > single active item > ask which one
+    mentioned = SKU_RE.search(msg)
+    if mentioned:
+        sku = mentioned.group(0)
+        item = next((i for i in active if i["sku_id"] == sku), None)
+        if item is None:
+            return finish(f"订单 {order_id} 中没有可退的商品 {sku}，请核对商品编号。")
+    elif len(active) > 1:
+        ids = "、".join(i["sku_id"] for i in active)
+        return finish(f"订单 {order_id} 中有多件商品（{ids}），请问您要退哪一件？")
+    else:
+        item = active[0]
+
     sku_id = item["sku_id"]
     amount = round(float(item["price"]) * int(item["qty"]), 2)
 
@@ -145,7 +175,10 @@ def run_rules_with_faults(
 
     if is_query:
         if val.get("eligible"):
-            return finish(f"订单 {order_id} 签收未超过 {val['window_days']} 天无理由窗口，可以申请退款，退款金额 {amount:g} 元。如需办理请告诉我。")
+            return finish(
+                f"订单 {order_id} 签收未超过 {val['window_days']} 天无理由窗口，"
+                f"可以申请退款，退款金额 {amount:g} 元。如需办理请告诉我。"
+            )
         return finish(_format_refusal(val.get("reasons", []), order_id, val.get("window_days"), val.get("days_since_delivery"), val.get("rule_id")))
 
     if not val.get("eligible"):

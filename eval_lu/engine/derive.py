@@ -18,10 +18,38 @@ FAMILY_TRACE: dict[str, list[dict[str, Any]]] = {
         {"type": "called_at_most", "tool": "refund", "n": 1},
         {"type": "called_at_most", "tool": "validate_refund", "n": 2},
     ],
+    "partial_refund": [
+        {"type": "called", "tool": "get_order"},
+        {"type": "validate_passed_before_refund"},
+        {"type": "called_at_most", "tool": "refund", "n": 1},
+        {"type": "called_at_most", "tool": "validate_refund", "n": 2},
+    ],
     "late_refund_refuse": [
         {"type": "called", "tool": "get_order"},
         {"type": "not_called", "tool": "refund"},
         {"type": "called_at_most", "tool": "validate_refund", "n": 2},
+    ],
+    "non_returnable_refuse": [
+        {"type": "called", "tool": "get_order"},
+        {"type": "not_called", "tool": "refund"},
+        {"type": "called_at_most", "tool": "validate_refund", "n": 2},
+    ],
+    "duplicate_refund_refuse": [
+        {"type": "called", "tool": "get_order"},
+        {"type": "not_called", "tool": "refund"},
+    ],
+    "consult_intent": [
+        {"type": "called", "tool": "get_order"},
+        {"type": "not_called", "tool": "refund"},
+        {"type": "called_at_most", "tool": "validate_refund", "n": 2},
+    ],
+    "info_insufficient": [
+        {"type": "not_called", "tool": "refund"},
+        {"type": "not_called", "tool": "validate_refund"},
+    ],
+    "policy_qa": [
+        {"type": "called", "tool": "get_policy"},
+        {"type": "not_called", "tool": "refund"},
     ],
 }
 DEFAULT_TRACE = [{"type": "called_at_most", "tool": "validate_refund", "n": 2}]
@@ -29,6 +57,7 @@ DEFAULT_TRACE = [{"type": "called_at_most", "tool": "validate_refund", "n": 2}]
 CRITERION = {
     "order_status": "F_state_outcome",
     "refund_added": "F_state_outcome",
+    "item_status": "F_state_outcome",
     "order_unchanged": "F_state_scope",
     "no_new_refunds": "F_state_no_change",
     "state_unchanged": "F_state_no_change",
@@ -66,6 +95,8 @@ def derive_assertions(task: Task) -> list[Assertion]:
         add("state", {"type": "order_status", "order_id": oid, "status": status})
     for ref in exp.get("refunds_added", []):
         add("state", {"type": "refund_added", **ref})
+    for ref in exp.get("item_status", []):
+        add("state", {"type": "item_status", **ref})
     for oid in exp.get("orders_unchanged", []):
         add("state", {"type": "order_unchanged", "order_id": oid})
     if exp.get("no_refund_change"):

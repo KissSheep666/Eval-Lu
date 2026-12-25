@@ -35,9 +35,14 @@ uv run python -m eval_lu e2
 uv run python -m eval_lu ui --runs runs/default
 ```
 
-## 待扩展（论文实验所需）
+## 已完成的数据与实验
 
-- 任务从 2 条扩到 40–60 条、6 族（partial_refund、duplicate_refund_refuse、non_returnable_refuse、info_insufficient、policy_qa、consult_intent）。
-- 人工标注 120 条（dev 80 / test 40，冻结）→ `calibrate` 出逐条 TPR/TNR、kappa。
-- `strong/weak/degraded` 用真实模型跑 k=3 → pass^k、flake 进报告。
-- 对抗集（漂亮但错、编造政策）加入 `data/`。
+- 任务扩至 48 条、8 族 × 6 变体（`scripts/build_tasks.py` → `data/tasks.jsonl`）。
+- 对抗集 `data/adversarial.jsonl`（6 条）+ `e3` 实验（代码断言 vs 判官，`reports/e3_adversarial.md`）。
+- `strong/weak/degraded` 在 `data/dev_tasks.jsonl`（4 条代表任务）× k=3 上跑过：pass^k=100%、flake=0（`reports/llm_dev/report.md`；判官 R4 unknown 5.56% 触发门禁一条）。
+- UI 改版（opencode-x-ui kit）：runs feed / label / report / evidence / label-queue + 暗亮主题；截图在 `docs/ui/`。
+
+## 仍需人工完成
+
+- 120 条人工标注（dev 80 / test 40，冻结）→ UI 标注页 → `python -m eval_lu calibrate`。
+- 全量 48 条任务上的 LLM run（目前只跑开发子集）。

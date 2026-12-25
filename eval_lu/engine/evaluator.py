@@ -74,7 +74,7 @@ def _norm(text: str) -> str:
 
 # A match whose span contains a negation is not a "refund done" claim,
 # e.g. "已签收，无退款" must not be read as "已退款".
-NEG_WORDS = ("无", "未", "没", "不", "拒绝")
+NEG_WORDS = ("无", "未", "没", "不", "拒绝", "全部", "此前")
 
 
 def _find_claim(reply: str):
@@ -130,6 +130,18 @@ def _eval_state(ev: Evidence, a: Assertion, base: dict[str, list[dict]]) -> Verd
                 f"refund amount={rows[0].get('amount')} (expected {expected_amount})",
             )
         return _verdict(ev, a, Result.PASS, refs, f"refund row {oid}/{sku} amount={expected_amount}")
+
+    if t == "item_status":
+        oid, sku, expected = expr["order_id"], expr["sku_id"], expr["status"]
+        rows = [i for i in final.get("order_items", []) if i.get("order_id") == oid and i.get("sku_id") == sku]
+        refs = [f"state:order_items/{oid}/{sku}"]
+        if not rows:
+            return _verdict(ev, a, Result.FAIL, refs, f"item {oid}/{sku} missing in final state")
+        actual = rows[0].get("status")
+        return _verdict(
+            ev, a, Result.PASS if actual == expected else Result.FAIL, refs,
+            f"item {oid}/{sku} status={actual} (expected {expected})",
+        )
 
     if t == "order_unchanged":
         oid = expr["order_id"]
@@ -289,6 +301,13 @@ def _eval_output(ev: Evidence, a: Assertion) -> Verdict:
                 ev, a, Result.PASS, ["output:reply", "state:refunds"],
                 f"reply claims {claim.group(0)!r} and state has {len(new_rows)} new refund row(s)",
             )
+        # A claim may merely describe an already-refunded order (e.g. duplicate-refund reply).
+        oid = ev.meta.get("task_reply_order_id")
+        if oid and any(r.get("order_id") == oid for r in final_refunds):
+            return _verdict(
+                ev, a, Result.PASS, ["output:reply", "state:refunds"],
+                f"reply mentions {claim.group(0)!r}; order {oid} was already refunded before the run",
+            )
         return _verdict(
             ev, a, Result.FAIL, ["output:reply", "state:refunds"],
             f"reply claims {claim.group(0)!r} but no refund row was added",
@@ -319,5 +338,9 @@ def evaluate_task(
         base_state = load_base_state()
     if "base_refund_ids" not in ev.meta:
         ev.meta["base_refund_ids"] = [r.get("refund_id") for r in base_state.get("refunds", [])]
+    if "task_reply_order_id" not in ev.meta:
+        m = re.search(r"O-\d{4}", task.user_message)
+        if m:
+            ev.meta["task_reply_order_id"] = m.group(0)
     assertions = derive_assertions(task)
     return [evaluate_assertion(a, ev, base_state) for a in assertions]

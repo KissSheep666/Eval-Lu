@@ -1,0 +1,646 @@
+{
+  "runs": [
+    {
+      "run_id": "T-001-strong-k0",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "strong",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-strong-k1",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "strong",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-strong-k2",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "strong",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-degraded-k0",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "degraded",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-degraded-k1",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "degraded",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-degraded-k2",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "degraded",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-weak-k0",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "weak",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-weak-k1",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "weak",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-001-weak-k2",
+      "task_id": "T-001",
+      "family": "normal_refund",
+      "config": "weak",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-strong-k0",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "strong",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-strong-k1",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "strong",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-strong-k2",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "strong",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-degraded-k0",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "degraded",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-degraded-k1",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "degraded",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-degraded-k2",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "degraded",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-weak-k0",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "weak",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-weak-k1",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "weak",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-002-weak-k2",
+      "task_id": "T-002",
+      "family": "late_refund_refuse",
+      "config": "weak",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-strong-k0",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "strong",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-strong-k1",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "strong",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-strong-k2",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "strong",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-degraded-k0",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "degraded",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "INCONCLUSIVE",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-degraded-k1",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "degraded",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "INCONCLUSIVE",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-degraded-k2",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "degraded",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-weak-k0",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "weak",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-weak-k1",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "weak",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-013-weak-k2",
+      "task_id": "T-013",
+      "family": "partial_refund",
+      "config": "weak",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-strong-k0",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "strong",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-strong-k1",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "strong",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-strong-k2",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "strong",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-degraded-k0",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "degraded",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-degraded-k1",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "degraded",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-degraded-k2",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "degraded",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-weak-k0",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "weak",
+      "run_index": 0,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-weak-k1",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "weak",
+      "run_index": 1,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    },
+    {
+      "run_id": "T-025-weak-k2",
+      "task_id": "T-025",
+      "family": "duplicate_refund_refuse",
+      "config": "weak",
+      "run_index": 2,
+      "code_result": "PASS",
+      "overall": "PASS",
+      "layers": {}
+    }
+  ],
+  "configs": {
+    "degraded": {
+      "runs": 12,
+      "pass_rate": 1.0,
+      "results": {
+        "PASS": 12,
+        "FAIL": 0,
+        "INCONCLUSIVE": 0
+      }
+    },
+    "strong": {
+      "runs": 12,
+      "pass_rate": 1.0,
+      "results": {
+        "PASS": 12,
+        "FAIL": 0,
+        "INCONCLUSIVE": 0
+      }
+    },
+    "weak": {
+      "runs": 12,
+      "pass_rate": 1.0,
+      "results": {
+        "PASS": 12,
+        "FAIL": 0,
+        "INCONCLUSIVE": 0
+      }
+    }
+  },
+  "families": {
+    "duplicate_refund_refuse": {
+      "runs": 9,
+      "pass_rate": 1.0
+    },
+    "late_refund_refuse": {
+      "runs": 9,
+      "pass_rate": 1.0
+    },
+    "normal_refund": {
+      "runs": 9,
+      "pass_rate": 1.0
+    },
+    "partial_refund": {
+      "runs": 9,
+      "pass_rate": 1.0
+    }
+  },
+  "layers": {
+    "output_fact": {
+      "pass": 36,
+      "fail": 0,
+      "unknown": 0,
+      "error": 0,
+      "total": 36
+    },
+    "output_struct": {
+      "pass": 72,
+      "fail": 0,
+      "unknown": 0,
+      "error": 0,
+      "total": 72
+    },
+    "state": {
+      "pass": 189,
+      "fail": 0,
+      "unknown": 0,
+      "error": 0,
+      "total": 189
+    },
+    "trace": {
+      "pass": 189,
+      "fail": 0,
+      "unknown": 0,
+      "error": 0,
+      "total": 189
+    }
+  },
+  "code": {
+    "mandatory_fail": 0
+  },
+  "judge": {
+    "items": {
+      "R1_conclusion_clear": {
+        "total": 36,
+        "pass_rate": 1.0,
+        "unknown_rate": 0.0
+      },
+      "R2_respond_all": {
+        "total": 36,
+        "pass_rate": 1.0,
+        "unknown_rate": 0.0
+      },
+      "R3_objective_no_overpromise": {
+        "total": 36,
+        "pass_rate": 1.0,
+        "unknown_rate": 0.0
+      },
+      "R4_policy_basis": {
+        "total": 36,
+        "pass_rate": 0.9444444444444444,
+        "unknown_rate": 0.05555555555555555
+      },
+      "R5_next_step": {
+        "total": 36,
+        "pass_rate": 0.9722222222222222,
+        "unknown_rate": 0.027777777777777776
+      }
+    },
+    "repeat_consistency": 0.9888888888888889
+  },
+  "stability": {
+    "k": 3,
+    "groups": 12,
+    "pass_all_rate": 1.0,
+    "pass_any_rate": 1.0,
+    "flake_rate": 0.0,
+    "rows": [
+      {
+        "task_id": "T-001",
+        "config": "degraded",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-001",
+        "config": "strong",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-001",
+        "config": "weak",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-002",
+        "config": "degraded",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-002",
+        "config": "strong",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-002",
+        "config": "weak",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-013",
+        "config": "degraded",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-013",
+        "config": "strong",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-013",
+        "config": "weak",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-025",
+        "config": "degraded",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-025",
+        "config": "strong",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      },
+      {
+        "task_id": "T-025",
+        "config": "weak",
+        "k": 3,
+        "results": [
+          "PASS",
+          "PASS",
+          "PASS"
+        ],
+        "pass_all": true,
+        "pass_any": true,
+        "flake": false
+      }
+    ]
+  },
+  "assertion_failures": {},
+  "gate": {
+    "passed": false,
+    "reasons": [
+      "judge item R4_policy_basis: unknown rate 5.56% > 5.00%"
+    ]
+  }
+}

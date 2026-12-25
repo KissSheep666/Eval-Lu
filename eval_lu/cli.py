@@ -30,6 +30,7 @@ DEFAULT_REPORT = ROOT / "reports" / "latest"
 ALLOWED_EXPECTED_KEYS = {
     "order_status",
     "refunds_added",
+    "item_status",
     "orders_unchanged",
     "no_refund_change",
     "state_unchanged",
@@ -138,6 +139,14 @@ def _cmd_tasks_validate(args: argparse.Namespace) -> int:
                         errors.append(
                             f"{where} refunds_added amount {amount} != item total {expected_amount}"
                         )
+                for ref in exp.get("item_status", []):
+                    oid, sku = ref.get("order_id"), ref.get("sku_id")
+                    info = sbx.get_order(oid)
+                    if info.get("ok") is False:
+                        errors.append(f"{where} item_status unknown order: {oid}")
+                        continue
+                    if not any(i["sku_id"] == sku for i in info["items"]):
+                        errors.append(f"{where} item_status sku not in order: {oid}/{sku}")
         finally:
             sbx.close()
     if errors:
@@ -301,6 +310,15 @@ def _cmd_e2(args: argparse.Namespace) -> int:
     return run_e2(out_path=args.out)
 
 
+def _cmd_e3(args: argparse.Namespace) -> int:
+    from experiments.run_e3_adversarial import main as e3main
+
+    argv: list[str] = ["--repeats", str(args.repeats), "--out", args.out]
+    if args.judge:
+        argv.append("--judge")
+    return int(e3main(argv))
+
+
 def _cmd_ui(args: argparse.Namespace) -> int:
     from .ui.app import create_app
 
@@ -375,6 +393,12 @@ def build_parser() -> argparse.ArgumentParser:
     e2 = sub.add_parser("e2", help="run the mutant detection (E2) experiment")
     e2.add_argument("--out", default=str(ROOT / "reports" / "e2_report.md"))
     e2.set_defaults(func=_cmd_e2)
+
+    e3 = sub.add_parser("e3", help="run the adversarial evidence (E3) experiment")
+    e3.add_argument("--judge", action="store_true", help="also run the binary judge (uses API)")
+    e3.add_argument("--repeats", type=int, default=1)
+    e3.add_argument("--out", default=str(ROOT / "reports" / "e3_adversarial.md"))
+    e3.set_defaults(func=_cmd_e3)
 
     ui = sub.add_parser("ui", help="start the local Flask UI (label + report pages)")
     ui.add_argument("--runs", default=str(DEFAULT_RUNS))
