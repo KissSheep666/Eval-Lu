@@ -5,6 +5,7 @@ description = "Layered assertion + calibrated judge evaluation for stateful agen
 requires-python = ">=3.12"
 dependencies = [
     "openai>=1.0",
+    "flask>=3.0",
 ]
 
 [dependency-groups]

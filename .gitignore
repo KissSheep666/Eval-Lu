@@ -7,3 +7,7 @@ runs/
 data/sandbox/*.db
 data/sandbox/snapshots/
 *.egg-info/
+reports/latest/
+reports/llm/
+reports/smoke/
+reports/default/

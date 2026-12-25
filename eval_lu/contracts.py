@@ -45,6 +45,8 @@ class Task:
     allowed_desc: str = ""
     required_facts: list[str] = field(default_factory=list)
     rubric_items: list[str] = field(default_factory=list)
+    output_checks: list[dict[str, Any]] = field(default_factory=list)
+    trace_checks: list[dict[str, Any]] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -125,6 +127,7 @@ class Verdict:
     result: str                        # PASS | FAIL | UNKNOWN | ERROR
     evidence_refs: list[str] = field(default_factory=list)
     detail: str = ""
+    scope: str = ""                    # state | trace | output_struct | output_fact | judge
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
