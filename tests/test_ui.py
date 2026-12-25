@@ -133,3 +133,15 @@ def test_calibration_shows_judge_human_metrics(ui_env):
     assert "Disagreements" in body
     assert "R2_respond_all" in body
     assert "100.0%" in body  # R1 agreement
+
+
+def test_language_toggle_assets_are_present(ui_env):
+    client, tmp_path, run_id, _ = ui_env
+    body = client.get("/").data.decode("utf-8")
+    assert 'id="langBtn"' in body
+    assert "/static/i18n.js" in body
+    js = client.get("/static/i18n.js")
+    assert js.status_code == 200
+    text = js.data.decode("utf-8")
+    assert "Save & next" in text and "保存并下一个" in text
+    assert "Edit the rules" not in text  # dictionary only, no logic drift

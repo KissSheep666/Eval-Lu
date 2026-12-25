@@ -67,9 +67,9 @@ uv run python -m eval_lu e3 --judge --repeats 1        # 同时跑真实判官 �
 - **`/judge`：Judge 规则页**——rubric 条目是独立可编辑记录：改文本 / bucket、删除、新增条目，以及 judge model / temperature 设置；保存直接写回 `data/rubric.json`。
 - **`/calibration`**：人工标注 vs judge 的逐条对照——TPR / TNR / agreement / kappa、重复一致度、disagreement 列表（点击回到对应对话）；页面写明“编辑规则 → 重跑 judge → 再校准”的循环。
 - **`/report`**：聚合报告 + 门禁 chip；**`/evidence/<run_id>`**：证据 JSON；`/label/<run_id>` 重定向到 `/chat/<run_id>`；`/label-queue` 跳到下一条未标。
-- 暗/亮主题切换（localStorage），`prefers-reduced-motion` 由组件库降级；390px 下 `scrollWidth === clientWidth`。
+- 暗/亮主题切换、**中/英切换**（侧栏 `EN/中` 按钮，localStorage 记住；界面 chrome 双语，rubric 文本与对话内容保持原文），`prefers-reduced-motion` 由组件库降级；390px 下 `scrollWidth === clientWidth`。
 
-截图：`docs/ui/ui-chat-dark-1400.png`、`ui-judge-dark-1400.png`、`ui-calibration-dark-1400.png`、`ui-archive-dark-1400.png`、`ui-report-dark-1400.png`。
+截图：`docs/ui/ui-chat-dark-1400.png`、`ui-chat-zh-1400.png`、`ui-judge-dark-1400.png`、`ui-calibration-dark-1400.png`、`ui-archive-dark-1400.png`、`ui-report-dark-1400.png`。
 
 复用 kit 的 `tokens.css`、`components.css`、`fonts/`（Inter / OpenMono）；新增 `static/app.css`、`static/chat.css`（只用 token，无 raw hex）、`static/app.js`（主题、搜索、表格过滤、toast、像素画 SVG 图标在 `app.py` 里生成）；仅新增 token `--on-accent`（写在 tokens.css）。
 
@@ -96,7 +96,7 @@ config/gate.toml      门禁阈值（规则，无加权综合分）
 docs/                 roadmap.md、error_taxonomy.md、ui/ 截图
 experiments/          run_e2.py、run_e3_adversarial.py
 scripts/build_tasks.py 任务集生成脚本
-tests/                50 个 pytest
+tests/                51 个 pytest
 ```
 
 ## 关键设计

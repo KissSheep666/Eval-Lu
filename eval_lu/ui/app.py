@@ -53,7 +53,7 @@ BASE = """<!doctype html>
     </a>
     <div class="workspace-card">
       <span class="workspace-avatar">{px_shop}</span>
-      <div class="workspace-meta"><strong>电商售后域</strong><span class="mono">base · 6 tools</span></div>
+      <div class="workspace-meta"><strong>After-sales domain</strong><span class="mono">base · 6 tools</span></div>
       <svg class="icon chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4 4 4-4"/></svg>
     </div>
     <nav class="side-nav">
@@ -69,7 +69,8 @@ BASE = """<!doctype html>
       <div class="user-card">
         <span class="avatar avatar-sm avatar-px">{px_avatar}</span>
         <div class="user-meta"><strong>annotator</strong><span>{n_labeled} labeled / {n_runs}</span></div>
-        <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="切换主题">{icon_moon}{icon_sun}</button>
+        <button class="icon-btn lang-btn" id="langBtn" type="button" aria-label="Switch language">EN</button>
+        <button class="icon-btn theme-btn" id="themeBtn" type="button" aria-label="Toggle theme">{icon_moon}{icon_sun}</button>
       </div>
     </div>
   </aside>
@@ -85,6 +86,7 @@ BASE = """<!doctype html>
 </div>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="/static/app.js"></script>
+<script src="/static/i18n.js"></script>
 </body></html>"""
 
 
@@ -501,8 +503,9 @@ def create_app(
         evs = load_evidence()
         if not evs:
             content = (
-                '<div class="content-pad"><div class="empty-state">no evidence yet · run '
-                '<code class="inline">python -m eval_lu run --configs rules</code></div></div>'
+                '<div class="content-pad"><div class="empty-state">'
+                'No evidence yet — run: python -m eval_lu run --configs rules'
+                '</div></div>'
             )
             return base(title="Chat", eyebrow="EVAL-LU / CONVERSATION", content=content, nav="chat")
         if run_id is None:
@@ -739,7 +742,7 @@ def create_app(
                 <th>run</th><th>task</th><th>config</th><th>k</th><th>result</th><th>label</th><th>tools</th><th>llm</th><th>reply</th>
               </tr></thead>
               <tbody>
-                {''.join(rows) or '<tr><td colspan="9" class="empty-state">no evidence yet · run <code class="inline">python -m eval_lu run --configs rules</code></td></tr>'}
+                {''.join(rows) or '<tr><td colspan="9" class="empty-state">No evidence yet — run: python -m eval_lu run --configs rules</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -879,7 +882,7 @@ def create_app(
                 <span class="flex-spacer"></span>
                 <button class="btn-contrast" type="submit">Save settings</button>
               </div>
-              <p class="hint-line">Editing rules changes the judge prompt for future <code class="inline">judge</code> runs; re-run the judge and recalibrate against human labels on the Calibration page.</p>
+              <p class="hint-line">Editing rules changes the judge prompt for future judge runs; re-run the judge and recalibrate against human labels on the Calibration page.</p>
             </form>
             <div class="rules-grid">{''.join(cards)}</div>
             <form method="post" action="/judge/add" class="card rule-card">
@@ -1003,7 +1006,7 @@ def create_app(
           <div class="table-scroll">
             <table class="data-table">
               <thead><tr><th>item</th><th>n</th><th>tpr</th><th>tnr</th><th>agreement</th><th>kappa</th></tr></thead>
-              <tbody>{''.join(rows) or '<tr><td colspan="6" class="empty-state">no human labels paired with judge results yet · label some runs in Chat, then re-run <code class="inline">eval_lu judge</code> + <code class="inline">calibrate</code></td></tr>'}
+              <tbody>{''.join(rows) or '<tr><td colspan="6" class="empty-state">No human labels paired with judge results yet — label some runs in Chat, then re-run eval_lu judge and calibrate</td></tr>'}
               </tbody>
             </table>
           </div>
@@ -1038,7 +1041,7 @@ def create_app(
           <div class="card-stack">
             <div class="card">
               <div class="card-head"><h3>Recalibration loop</h3><span class="pill-select">human vs judge</span></div>
-              <p class="hint-line">1) Edit the rubric item on <a class="inline-link" href="/judge">Judge rules</a> → 2) re-run the judge → 3) compare against human labels here. Human labels are produced in the Chat view (verdict section under each conversation); this page shows whether the judge agrees with them per item.</p>
+              <p class="hint-line">1) Edit the rubric item on Judge rules → 2) re-run the judge → 3) compare against human labels here. Human labels are produced in the Chat view (verdict section under each conversation); this page shows whether the judge agrees with them per item.</p>
             </div>
             {table}
             {dtable}
@@ -1081,7 +1084,7 @@ def create_app(
                 else '<span class="chip fail">GATE FAILED</span>'
             )
         if not md.exists():
-            body = '<div class="empty-state">no report yet · run <code class="inline">python -m eval_lu report --gate config/gate.toml</code></div>'
+            body = '<div class="empty-state">No report yet — run: python -m eval_lu report --gate config/gate.toml</div>'
         else:
             body = f'<div class="card report-card">{_md_to_html(md.read_text(encoding="utf-8"))}</div>'
         content = f'<div class="content-pad"><div class="kpi-grid">{kpis}</div><div class="card-stack report-stack">{body}</div></div>'
