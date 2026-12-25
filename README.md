@@ -58,22 +58,20 @@ uv run python -m eval_lu e3 --judge --repeats 1        # 同时跑真实判官 �
 
 `.env` 已被 `.gitignore` 忽略（模板见 `.env.example`）；代码只读环境变量。
 
-## UI（opencode-x-ui 视觉 × 评测平台常见布局）
+## UI（opencode-x-ui 视觉 × Chat-first 评测平台布局）
 
-`uv run python -m eval_lu ui --runs runs/llm_dev` → `http://127.0.0.1:8000/`
+`uv run python -m eval_lu ui --runs runs/llm_dev --report reports/llm_dev` → `http://127.0.0.1:8000/`
 
-视觉沿用 opencode-x-ui kit（纯黑画布、玻璃顶栏、胶囊控件、16px 卡片）；布局按同类评测平台的做法：
+- **`/` Chat（主界面）**：左侧对话归档列表（搜索 ⌘K），右侧 agent 对话线程：用户气泡 → 可展开的工具调用步骤 → 助手回复 → 可展开的 `Trace archive` → **Human label & judge** 卡片（每条 rubric 的 judge 结果 chip + 人工 PASS/FAIL/UNKNOWN 选择 + overall + annotator/note），底部 sticky `Save & next` / `Skip`；保存后自动跳到下一条未标注对话。
+- **`/archive`**：运行表格 + KPI 条 + 分段过滤（All / Pass / Fail / Unlabeled）。
+- **`/judge`：Judge 规则页**——rubric 条目是独立可编辑记录：改文本 / bucket、删除、新增条目，以及 judge model / temperature 设置；保存直接写回 `data/rubric.json`。
+- **`/calibration`**：人工标注 vs judge 的逐条对照——TPR / TNR / agreement / kappa、重复一致度、disagreement 列表（点击回到对应对话）；页面写明“编辑规则 → 重跑 judge → 再校准”的循环。
+- **`/report`**：聚合报告 + 门禁 chip；**`/evidence/<run_id>`**：证据 JSON；`/label/<run_id>` 重定向到 `/chat/<run_id>`；`/label-queue` 跳到下一条未标。
+- 暗/亮主题切换（localStorage），`prefers-reduced-motion` 由组件库降级；390px 下 `scrollWidth === clientWidth`。
 
-- **`/` Runs**：侧栏导航 + KPI 条（pass rate / pass-fail / labeled / queue todo）+ 运行表格（Run / Task / Config / k / Result / Label / Tools / LLM / Reply）；行点击进入标注；搜索 ⌘K、分段过滤 All / Pass / Fail / Unlabeled。
-- **`/label/<run_id>`**：左右分栏标注视图——左侧证据（用户消息 / 最终回复 / trace 时间线 / 可折叠终态快照），右侧标注面板（进度条、逐条二元 rubric 胶囊、overall、annotator/note、sticky 的 Save & next / Skip）；保存后自动跳到下一条未标。
-- **`/label-queue`**：跳到下一条未标注 run。
-- **`/report`**：KPI 卡（pass^k / flake rate / code FAILs / judge consensus）+ 门禁 chip + 报告表格。
-- **`/evidence/<run_id>`**：trace + 证据 JSON。
-- 暗/亮主题切换（localStorage），`prefers-reduced-motion` 由组件库降级；390px 下 `scrollWidth === clientWidth`（表格在容器内横向滚动）。
+截图：`docs/ui/ui-chat-dark-1400.png`、`ui-judge-dark-1400.png`、`ui-calibration-dark-1400.png`、`ui-archive-dark-1400.png`、`ui-report-dark-1400.png`。
 
-截图：`docs/ui/ui-runs-dark-1400.png`、`ui-runs-light-1400.png`、`ui-runs-mobile-390.png`、`ui-label-dark-1400.png`、`ui-report-dark-1400.png`。
-
-复用 kit 的 `tokens.css`、`components.css`、`fonts/`（Inter / OpenMono）；新增 `static/app.css`（只用 token，无 raw hex）、`static/app.js`（主题、表格过滤/搜索、toast）；仅新增 token `--on-accent`（写在 tokens.css）。
+复用 kit 的 `tokens.css`、`components.css`、`fonts/`（Inter / OpenMono）；新增 `static/app.css`、`static/chat.css`（只用 token，无 raw hex）、`static/app.js`（主题、搜索、表格过滤、toast、像素画 SVG 图标在 `app.py` 里生成）；仅新增 token `--on-accent`（写在 tokens.css）。
 
 ## 目录
 
@@ -98,7 +96,7 @@ config/gate.toml      门禁阈值（规则，无加权综合分）
 docs/                 roadmap.md、error_taxonomy.md、ui/ 截图
 experiments/          run_e2.py、run_e3_adversarial.py
 scripts/build_tasks.py 任务集生成脚本
-tests/                45 个 pytest
+tests/                50 个 pytest
 ```
 
 ## 关键设计

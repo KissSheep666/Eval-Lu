@@ -23,11 +23,12 @@
     window.setTimeout(function () { toast.classList.remove("show"); }, 1800);
   }
   if (window.location.search.indexOf("saved=1") !== -1) {
-    showToast("Label saved");
+    showToast("Saved");
   }
 
-  // ---- runs table: row navigation, segmented filter, search ----
+  // ---- search: filters conversation list (chat) or archive rows ----
   var rows = Array.prototype.slice.call(document.querySelectorAll(".data-row"));
+  var convItems = Array.prototype.slice.call(document.querySelectorAll(".conv-item"));
   var search = document.getElementById("search");
   var seg = document.getElementById("filterSeg");
   var currentFilter = "all";
@@ -40,8 +41,14 @@
   });
 
   function applyFilters() {
-    if (!rows.length) return;
     var q = search ? search.value.trim().toLowerCase() : "";
+    if (convItems.length) {
+      convItems.forEach(function (item) {
+        var ok = !q || (item.dataset.search || "").indexOf(q) !== -1;
+        item.classList.toggle("is-hidden", !ok);
+      });
+      return;
+    }
     rows.forEach(function (row) {
       var okFilter = true;
       if (currentFilter === "pass") okFilter = row.dataset.result === "PASS";
