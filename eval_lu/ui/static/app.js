@@ -9,8 +9,8 @@
   }
   if (themeBtn) {
     themeBtn.addEventListener("click", function () {
-      var cur = document.documentElement.getAttribute("data-theme") || "dark";
-      applyTheme(cur === "dark" ? "light" : "dark");
+      var cur = document.documentElement.getAttribute("data-theme") || "light";
+      applyTheme(cur === "light" ? "dark" : "light");
     });
   }
 
@@ -61,14 +61,6 @@
 
   if (search) {
     search.addEventListener("input", applyFilters);
-    document.addEventListener("keydown", function (e) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
-        e.preventDefault();
-        search.focus();
-      } else if (e.key === "Escape" && document.activeElement === search) {
-        search.blur();
-      }
-    });
   }
 
   if (seg) {
@@ -95,4 +87,69 @@
     window.addEventListener("resize", moveIndicator);
     window.requestAnimationFrame(moveIndicator);
   }
+
+  // ---- blind labeling: judge verdicts are hidden until "Reveal judge" (or R) ----
+  var revealBtn = document.getElementById("revealJudgeBtn");
+  var verdictCard = document.querySelector(".verdict-card");
+
+  function toggleJudge() {
+    if (!verdictCard) return;
+    var shown = verdictCard.classList.toggle("show-judge");
+    if (revealBtn) {
+      revealBtn.setAttribute("aria-pressed", shown ? "true" : "false");
+      revealBtn.textContent = shown ? "Hide judge" : "Reveal judge";
+      if (window.evalLuApply) window.evalLuApply();
+    }
+  }
+  if (revealBtn) revealBtn.addEventListener("click", toggleJudge);
+
+  // ---- trace-linked scoring: jump from a failed check to its tool step ----
+  var reduceMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.addEventListener("click", function (e) {
+    var jb = e.target.closest ? e.target.closest("[data-jump-seq]") : null;
+    if (!jb) return;
+    var seq = jb.getAttribute("data-jump-seq");
+    var step = document.querySelector('.tool-step[data-seq="' + seq + '"]');
+    if (!step) return;
+    step.open = true;
+    step.classList.add("flash");
+    step.scrollIntoView({ block: "center", behavior: reduceMotion ? "auto" : "smooth" });
+    window.setTimeout(function () { step.classList.remove("flash"); }, 1600);
+  });
+
+  // ---- keyboard: Cmd/Ctrl+Enter save, J/K switch conversation, R reveal judge, Cmd/Ctrl+K search ----
+  function isTyping(el) {
+    return !!el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable);
+  }
+  document.addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && search) {
+      e.preventDefault();
+      search.focus();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
+      var form = document.querySelector(".verdict-form");
+      if (form && !form.querySelector("button[type=submit]:disabled")) {
+        e.preventDefault();
+        if (form.requestSubmit) form.requestSubmit(); else form.submit();
+      }
+      return;
+    }
+    if (e.key === "Escape" && document.activeElement === search && search) {
+      search.blur();
+      return;
+    }
+    if (e.metaKey || e.ctrlKey || e.altKey || isTyping(document.activeElement)) return;
+    var k = e.key.toLowerCase();
+    if ((k === "j" || k === "k") && convItems.length) {
+      var idx = convItems.findIndex(function (a) { return a.classList.contains("active"); });
+      if (idx === -1) return;
+      var next = k === "j" ? idx + 1 : idx - 1;
+      if (next >= 0 && next < convItems.length) {
+        window.location.href = convItems[next].getAttribute("href");
+      }
+    } else if (k === "r" && revealBtn) {
+      toggleJudge();
+    }
+  });
 })();

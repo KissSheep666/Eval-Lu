@@ -8,7 +8,8 @@ Information architecture:
 - Calibration: human labels vs judge verdicts per item (TPR/TNR, kappa).
 - Report: aggregated code-assertion report + gate.
 
-Visual language: opencode-x-ui kit (tokens + components).
+Design v2: quiet light-first lab-notebook style — no glass, no gradients, no
+shadows; one ink-blue accent; hairline tables; status colors always labelled.
 """
 from __future__ import annotations
 
@@ -19,7 +20,9 @@ from pathlib import Path
 from typing import Any
 
 from ..calibrate import judge_human_report
-from ..contracts import Evidence, Label, Verdict, read_jsonl
+from ..contracts import Evidence, Label, Task, Verdict, read_jsonl
+from ..engine import derive_assertions
+from ..report import load_gate
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -32,7 +35,7 @@ ICON_MOON = '<svg class="icon icon-sm icon-moon" viewBox="0 0 24 24" aria-hidden
 ICON_SUN = '<svg class="icon icon-sm icon-sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>'
 
 BASE = """<!doctype html>
-<html lang="zh" data-theme="dark">
+<html lang="zh" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -40,10 +43,7 @@ BASE = """<!doctype html>
 <script>
 (function(){{try{{var t=localStorage.getItem('eval-lu-theme');if(t)document.documentElement.setAttribute('data-theme',t);}}catch(e){{}}}})();
 </script>
-<link rel="stylesheet" href="/static/tokens.css">
-<link rel="stylesheet" href="/static/components.css">
-<link rel="stylesheet" href="/static/app.css">
-<link rel="stylesheet" href="/static/chat.css">
+<link rel="stylesheet" href="/static/ui.css">
 </head>
 <body>
 <div class="shell {shell_class}">
@@ -77,7 +77,7 @@ BASE = """<!doctype html>
   <main class="main">
     <header class="topbar">
       <div class="mobile-brand"><span class="brand-mark">{px_logo}</span><span class="brand-name">Eval-Lu</span></div>
-      <div class="page-title"><div class="eyebrow">{eyebrow}</div><h1>{title}</h1></div>
+      <div class="page-title"><div class="eyebrow">{eyebrow}</div><h1>{title}</h1><div class="page-meta">{meta}</div></div>
       <div class="topbar-right">{topbar_right}</div>
     </header>
     {content}
@@ -280,6 +280,22 @@ PX_LOGO = _px(_build_logo())
 PX_SHOP = _px(_build_shop())
 PX_AVATAR = _px(_build_avatar())
 
+# criterion_ref -> short human label (used by checks card + failure clustering)
+CHECK_LABELS: dict[str, str] = {
+    "F_state_outcome": "terminal state outcome",
+    "F_state_scope": "did not touch other orders",
+    "F_state_no_change": "no state change allowed",
+    "F_trace_required_call": "required tool call",
+    "F_trace_forbidden_call": "forbidden tool call",
+    "F_trace_order": "tool ordering",
+    "F_trace_loop": "no retry loop",
+    "F_trace_guard": "validate before refund",
+    "F_output_fact": "reply facts",
+    "F_output_forbid": "forbidden wording",
+    "F_output_struct": "reply structure",
+    "F_output_fact_claim": "no false refund claim",
+}
+
 
 def _tool_calls(ev: Evidence) -> list[dict[str, Any]]:
     return [e for e in (ev.trace or []) if e.get("type") == "tool_call"]
@@ -344,6 +360,50 @@ def _trace_rows(ev: Evidence) -> str:
                 f'<span class="trace-args">{_esc(_short(e.get("content"), 220))}</span></div>'
             )
     return "".join(rows) or '<div class="trace-row"><span class="trace-args">no events</span></div>'
+
+
+def _check_row(v: Verdict, refmap: dict[str, str]) -> str:
+    cls = {"FAIL": "fail", "UNKNOWN": "unknown", "ERROR": "unknown", "PASS": "pass"}.get(v.result, "pass")
+    mark = {"FAIL": "✗", "UNKNOWN": "?", "ERROR": "!", "PASS": "✓"}.get(v.result, "·")
+    label = CHECK_LABELS.get(refmap.get(v.assertion_id, ""), v.scope or "check")
+    refs = v.evidence_refs or []
+    jumps: list[str] = []
+    for r in refs:
+        m = re.search(r"trace:seq=(\d+)", r)
+        if m and m.group(1) not in jumps:
+            jumps.append(m.group(1))
+    jump_html = ""
+    if jumps:
+        jump_html = " " + " ".join(
+            f'<button type="button" class="lnk-btn" data-jump-seq="{s}">jump to trace #{s}</button>' for s in jumps[:3]
+        )
+    return (
+        f'<div class="check-row {cls}"><span class="check-mark">{mark}</span>'
+        f'<span class="check-label">{_esc(label)}</span>'
+        f'<span class="check-detail">{_esc(v.detail)}</span>'
+        f'<span class="check-refs">{_esc(", ".join(refs))}{jump_html}</span></div>'
+    )
+
+
+def _checks_html(verdicts: list[Verdict], refmap: dict[str, str]) -> str:
+    failed = [v for v in verdicts if v.result in ("FAIL", "UNKNOWN", "ERROR")]
+    passed = [v for v in verdicts if v.result == "PASS"]
+    n_fail = sum(1 for v in verdicts if v.result == "FAIL")
+    pill = f"{len(verdicts)} checks · {n_fail} failed"
+    rows = "".join(_check_row(v, refmap) for v in failed)
+    if not rows:
+        rows = f'<p class="checks-note">All {len(verdicts)} deterministic checks passed.</p>'
+    passed_html = ""
+    if passed:
+        passed_html = (
+            f'<details class="checks-passed"><summary>{len(passed)} passed</summary>'
+            + "".join(_check_row(v, refmap) for v in passed)
+            + "</details>"
+        )
+    return (
+        f'<div class="card checks-card"><div class="card-head"><h3>Deterministic checks</h3>'
+        f'<span class="pill-select">{pill}</span></div>{rows}{passed_html}</div>'
+    )
 
 
 def create_app(
@@ -437,6 +497,33 @@ def create_app(
                 out[rid] = "PASS"
         return out
 
+    def load_verdicts() -> dict[str, list[Verdict]]:
+        p = runs_dir / "verdicts.jsonl"
+        out: dict[str, list[Verdict]] = {}
+        if p.exists():
+            for rec in read_jsonl(str(p)):
+                v = Verdict.from_dict(rec)
+                out.setdefault(v.run_id, []).append(v)
+        return out
+
+    def criterion_refs(task_id: str) -> dict[str, str]:
+        rec = load_tasks().get(task_id)
+        if not rec:
+            return {}
+        try:
+            return {a.id: a.criterion_ref for a in derive_assertions(Task.from_dict(rec))}
+        except Exception:
+            return {}
+
+    def _meta_line(extra: str = "") -> str:
+        obj = load_rubric_obj()
+        ver = obj.get("version", "0.1")
+        jmodel = (obj.get("judge") or {}).get("model", "—")
+        evs = load_evidence()
+        labels = load_labels()
+        base_meta = f"{len(evs)} runs · {len(labels)} labeled · rubric v{ver} · judge {jmodel}"
+        return f"{base_meta} · {extra}" if extra else base_meta
+
     def find(run_id: str) -> Evidence | None:
         return next((e for e in load_evidence() if e.run_id == run_id), None)
 
@@ -466,6 +553,7 @@ def create_app(
         panel: str = "",
         nav: str = "chat",
         topbar_right: str = "",
+        meta: str = "",
         shell_class: str = "",
     ) -> str:
         evs = load_evidence()
@@ -474,6 +562,7 @@ def create_app(
         return BASE.format(
             title=_esc(title),
             eyebrow=_esc(eyebrow),
+            meta=_esc(meta),
             content=content,
             panel=panel,
             shell_class=shell_class,
@@ -507,7 +596,7 @@ def create_app(
                 'No evidence yet — run: python -m eval_lu run --configs rules'
                 '</div></div>'
             )
-            return base(title="Chat", eyebrow="EVAL-LU / CONVERSATION", content=content, nav="chat")
+            return base(title="Chat", eyebrow="EVAL-LU / CONVERSATION", content=content, nav="chat", meta="0 runs")
         if run_id is None:
             run_id = first_unlabeled() or evs[0].run_id
         ev = find(run_id)
@@ -525,6 +614,9 @@ def create_app(
         task_items = set(task.get("rubric_items", []))
         items = [it for it in rubric if not task_items or it["id"] in task_items] or rubric
         judge_for_run = judge.get(run_id, {})
+        code_vs = load_verdicts().get(run_id, [])
+        refmap = criterion_refs(ev.task_id)
+        checks_html = _checks_html(code_vs, refmap) if code_vs else ""
 
         # ---- conversation list
         conv_items: list[str] = []
@@ -585,6 +677,7 @@ def create_app(
             <summary class="code-head"><span>Trace archive · {len(ev.trace or [])} events</span><span class="pill-select">click to expand</span></summary>
             <div class="trace-list">{_trace_rows(ev)}</div>
           </details>
+          {checks_html}
         """
 
         # ---- verdict form: human label vs judge (side by side)
@@ -619,7 +712,7 @@ def create_app(
           <form method="post" action="/label/save" class="verdict-form">
             <input type="hidden" name="run_id" value="{_esc(run_id)}">
             <div class="card verdict-card">
-              <div class="card-head"><h3>Human label &amp; judge</h3><span class="pill-select">human = calibration anchor</span></div>
+              <div class="card-head"><h3>Human label &amp; judge</h3><span class="verdict-actions"><span class="pill-select">human = calibration anchor</span><button type="button" class="btn-ghost btn-small" id="revealJudgeBtn" aria-pressed="false">Reveal judge</button></span></div>
               <div class="rubric-block">{''.join(rows)}</div>
               <div class="field-row">
                 <span class="field-label">overall</span>
@@ -636,7 +729,7 @@ def create_app(
             <div class="thread-footer">
               <button class="btn-accent" type="submit">Save &amp; next</button>
               <a class="btn-contrast" href="/label-queue?after={_esc(run_id)}">Skip</a>
-              <span class="mono thread-foot-note">{_esc(ev.task_id)} · {_esc(ev.config)} · judge items shown as reference</span>
+              <span class="mono thread-foot-note">⌘↵ save · J/K switch · R reveal</span>
             </div>
           </form>
         </div>"""
@@ -648,6 +741,7 @@ def create_app(
             content=content,
             nav="chat",
             topbar_right=f'<span class="pill-select">{len(evs)} runs</span>',
+            meta=_meta_line(),
         )
 
     def _tool_step_html(p: dict[str, Any]) -> str:
@@ -660,7 +754,7 @@ def create_app(
         args_pretty = json.dumps(p.get("args") or {}, ensure_ascii=False, indent=2)
         result_pretty = json.dumps(p.get("result"), ensure_ascii=False, indent=2, default=str)
         return f"""
-        <details class="tool-step">
+        <details class="tool-step" data-seq="{p.get('seq')}">
           <summary>
             <span class="trace-kind call">TOOL</span>
             <span class="tool-name">#{p.get('seq')} {_esc(p.get('name'))}</span>
@@ -754,6 +848,7 @@ def create_app(
             content=content,
             nav="archive",
             topbar_right=f'<span class="pill-select">{len(evs)} runs</span>',
+            meta=_meta_line(),
         )
 
     # ------------------------------------------------------------- evidence
@@ -787,7 +882,7 @@ def create_app(
             </div>
           </div>
         </div>"""
-        return base(title="Evidence", eyebrow=f"EVIDENCE / {ev.run_id}", content=content, nav="chat")
+        return base(title="Evidence", eyebrow=f"EVIDENCE / {ev.run_id}", content=content, nav="chat", meta=f"{len(_tool_calls(ev))} tool calls · k{ev.run_index} · {ev.config}")
 
     # ---------------------------------------------------------------- label
     @app.get("/label-queue")
@@ -909,6 +1004,7 @@ def create_app(
             content=content,
             nav="rules",
             topbar_right=f'<span class="pill-select">{len(items)} rules</span>',
+            meta=f"rubric v{obj.get('version', '0.1')} · {len(items)} items · judge {judge_cfg.get('model', '—')} · T={judge_cfg.get('temperature', 0)}",
         )
 
     @app.post("/judge/save")
@@ -1053,6 +1149,7 @@ def create_app(
             content=content,
             nav="calibration",
             topbar_right=f'<span class="pill-select">{len(labels)} labeled runs</span>',
+            meta=f"{len(labels)} labeled runs · {pairs} judge/human pairs · model {(load_rubric_obj().get('judge') or {}).get('model', '—')}",
         )
 
     # --------------------------------------------------------------- report
@@ -1083,17 +1180,94 @@ def create_app(
                 if gate.get("passed")
                 else '<span class="chip fail">GATE FAILED</span>'
             )
+
+        # ---- gate as a PR-style check list (each rule + actual vs threshold)
+        gate_card = ""
+        try:
+            gate_cfg = load_gate(root / "config" / "gate.toml") if (root / "config" / "gate.toml").exists() else {}
+        except Exception:
+            gate_cfg = {}
+        if rep and gate_cfg:
+            items: list[tuple[bool, str]] = []
+            mx = int((gate_cfg.get("code_assertions") or {}).get("max_mandatory_fail", 0))
+            fail_n = int((rep.get("code") or {}).get("mandatory_fail", 0))
+            items.append((fail_n <= mx, f"code assertions — mandatory FAIL: {fail_n} (max {mx})"))
+            jg = gate_cfg.get("judge_items") or {}
+            if jg and judge:
+                minp = float(jg.get("min_pass_rate", 0.0))
+                maxu = float(jg.get("max_unknown_rate", 1.0))
+                for item, d in (judge.get("items") or {}).items():
+                    pr, ur = d.get("pass_rate"), d.get("unknown_rate")
+                    items.append((pr is None or pr >= minp, f"judge {item} — pass rate {pct(pr)} (min {minp * 100:.2f}%)"))
+                    items.append((ur is None or ur <= maxu, f"judge {item} — unknown rate {pct(ur)} (max {maxu * 100:.2f}%)"))
+            sg = gate_cfg.get("stability") or {}
+            if sg and st.get("groups"):
+                mpa = float(sg.get("min_pass_all_rate", 0.0))
+                mfl = float(sg.get("max_flake_rate", 1.0))
+                items.append(((st.get("pass_all_rate") or 0) >= mpa, f"stability — pass^k {pct(st.get('pass_all_rate'))} (min {mpa * 100:.2f}%)"))
+                items.append(((st.get("flake_rate") or 0) <= mfl, f"stability — flake rate {pct(st.get('flake_rate'))} (max {mfl * 100:.2f}%)"))
+            if items:
+                rows_g = "".join(
+                    f'<div class="gate-row {"ok" if ok else "fail"}"><span class="gate-mark">{"✓" if ok else "✗"}</span><span class="gate-text">{_esc(txt)}</span></div>'
+                    for ok, txt in items
+                )
+                n_bad = sum(1 for ok, _ in items if not ok)
+                gate_card = (
+                    f'<div class="card"><div class="card-head"><h3>Gate checks</h3>'
+                    f'<span class="pill-select">{len(items)} checks · {n_bad} failed</span></div>{rows_g}</div>'
+                )
+
+        # ---- failure mode clustering (group FAIL verdicts by criterion_ref / judge item)
+        clusters: dict[str, dict[str, Any]] = {}
+        for rid, vs in load_verdicts().items():
+            m = re.match(r"^(T-\d+)", rid)
+            refmap = criterion_refs(m.group(1) if m else "")
+            for v in vs:
+                if v.result != "FAIL":
+                    continue
+                key = refmap.get(v.assertion_id, v.scope or "other")
+                c = clusters.setdefault(key, {"count": 0, "runs": []})
+                c["count"] += 1
+                if rid not in c["runs"]:
+                    c["runs"].append(rid)
+        for rid, items_j in load_judge().items():
+            for item, res in items_j.items():
+                if res != "FAIL":
+                    continue
+                key = f"judge: {item}"
+                c = clusters.setdefault(key, {"count": 0, "runs": []})
+                c["count"] += 1
+                if rid not in c["runs"]:
+                    c["runs"].append(rid)
+        cluster_card = ""
+        if clusters:
+            ordered = sorted(clusters.items(), key=lambda kv: (-kv[1]["count"], kv[0]))
+            rows_c = "".join(
+                f'<div class="cluster-row"><span class="cluster-count">{d["count"]}</span>'
+                f'<span class="cluster-name">{_esc(CHECK_LABELS.get(k, k))}</span>'
+                f'<span class="cluster-runs">{len(d["runs"])} runs · <a href="/chat/{_esc(d["runs"][0])}">{_esc(d["runs"][0])}</a></span></div>'
+                for k, d in ordered[:12]
+            )
+            cluster_card = (
+                f'<div class="card"><div class="card-head"><h3>Failure modes</h3>'
+                f'<span class="pill-select">{len(clusters)} modes</span></div>{rows_c}</div>'
+            )
+
         if not md.exists():
             body = '<div class="empty-state">No report yet — run: python -m eval_lu report --gate config/gate.toml</div>'
         else:
             body = f'<div class="card report-card">{_md_to_html(md.read_text(encoding="utf-8"))}</div>'
-        content = f'<div class="content-pad"><div class="kpi-grid">{kpis}</div><div class="card-stack report-stack">{body}</div></div>'
+        content = (
+            f'<div class="content-pad"><div class="kpi-grid">{kpis}</div>'
+            f'<div class="card-stack report-stack">{gate_card}{cluster_card}{body}</div></div>'
+        )
         return base(
             title="Report",
             eyebrow="EVAL-LU / AGGREGATED REPORT",
             content=content,
             nav="report",
             topbar_right=gate_chip or '<span class="pill-select">no weighted score</span>',
+            meta="report.json · report.md · config/gate.toml",
         )
 
     return app

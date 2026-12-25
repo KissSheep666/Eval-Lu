@@ -58,20 +58,22 @@ uv run python -m eval_lu e3 --judge --repeats 1        # 同时跑真实判官 �
 
 `.env` 已被 `.gitignore` 忽略（模板见 `.env.example`）；代码只读环境变量。
 
-## UI（opencode-x-ui 视觉 × Chat-first 评测平台布局）
+## UI（design v2：安静的浅色实验室记录板 × 评测平台布局）
 
 `uv run python -m eval_lu ui --runs runs/llm_dev --report reports/llm_dev` → `http://127.0.0.1:8000/`
 
-- **`/` Chat（主界面）**：左侧对话归档列表（搜索 ⌘K），右侧 agent 对话线程：用户气泡 → 可展开的工具调用步骤 → 助手回复 → 可展开的 `Trace archive` → **Human label & judge** 卡片（每条 rubric 的 judge 结果 chip + 人工 PASS/FAIL/UNKNOWN 选择 + overall + annotator/note），底部 sticky `Save & next` / `Skip`；保存后自动跳到下一条未标注对话。
-- **`/archive`**：运行表格 + KPI 条 + 分段过滤（All / Pass / Fail / Unlabeled）。
-- **`/judge`：Judge 规则页**——rubric 条目是独立可编辑记录：改文本 / bucket、删除、新增条目，以及 judge model / temperature 设置；保存直接写回 `data/rubric.json`。
-- **`/calibration`**：人工标注 vs judge 的逐条对照——TPR / TNR / agreement / kappa、重复一致度、disagreement 列表（点击回到对应对话）；页面写明“编辑规则 → 重跑 judge → 再校准”的循环。
-- **`/report`**：聚合报告 + 门禁 chip；**`/evidence/<run_id>`**：证据 JSON；`/label/<run_id>` 重定向到 `/chat/<run_id>`；`/label-queue` 跳到下一条未标。
-- 暗/亮主题切换、**中/英切换**（侧栏 `EN/中` 按钮，localStorage 记住；界面 chrome 双语，rubric 文本与对话内容保持原文），`prefers-reduced-motion` 由组件库降级；390px 下 `scrollWidth === clientWidth`。
+视觉：默认浅色暖灰画布（`#faf9f7`）、1px hairline 边框、无阴影/无玻璃/无渐变/无入场动画，单一墨蓝强调色（`#2f5d8a`），状态色必须附带文字/符号；系统字体栈 + 等宽仅用于 ID/数值/trace；矩形 4–8px 圆角。暗色主题为 off-black 变体（`#161615`）。
 
-截图：`docs/ui/ui-chat-dark-1400.png`、`ui-chat-zh-1400.png`、`ui-judge-dark-1400.png`、`ui-calibration-dark-1400.png`、`ui-archive-dark-1400.png`、`ui-report-dark-1400.png`。
+- **`/` Chat（主界面）**：左侧对话归档列表（搜索 ⌘K），右侧 agent 对话线程：用户气泡 → 可展开的 TOOL 步骤（`data-seq` 对应 trace seq）→ 助手回复 → 折叠的 `Trace archive` → **Deterministic checks**（按 `criterion_ref` 显示每条断言 PASS/FAIL；失败的带 `jump to trace #N` 跳转并高亮对应 tool step）→ **Human label & judge**（judge 结果默认隐藏，点 `Reveal judge` 或按 `R` 才显示——盲标防锚定；人工 PASS/FAIL/UNKNOWN + overall + annotator/note）→ sticky 底栏 `Save & next` / `Skip`。快捷键：`⌘/Ctrl+Enter` 保存、`J/K` 切换对话、`R` 显示/隐藏判官、`⌘/Ctrl+K` 搜索。
+- **`/archive`**：运行表格 + KPI + 分段过滤（All / Pass / Fail / Unlabeled）。
+- **`/judge` Judge rules**：rubric 条目可编辑（文本 / bucket / 删除 / 新增）+ judge model / temperature 设置，写回 `data/rubric.json`。
+- **`/calibration`**：人工 vs 判官逐条对照（TPR/TNR/agreement/kappa、重复一致度、disagreement 列表）。
+- **`/report`**：KPI 条 + **Gate checks**（PR check 风格的逐规则清单：✓/✗ + 实际值 vs 阈值）+ **Failure modes**（按 `criterion_ref` / judge item 聚类的失败计数，点进对应对话）+ 报告表格。
+- 每个页面顶部有 meta 行（runs / labeled / rubric 版本 / judge 模型 / 更新时间类的版本信息）；暗/亮主题、**中/英切换**（localStorage 记住；界面 chrome 双语，rubric 文本与对话内容保持原文）。
 
-复用 kit 的 `tokens.css`、`components.css`、`fonts/`（Inter / OpenMono）；新增 `static/app.css`、`static/chat.css`（只用 token，无 raw hex）、`static/app.js`（主题、搜索、表格过滤、toast、像素画 SVG 图标在 `app.py` 里生成）；仅新增 token `--on-accent`（写在 tokens.css）。
+截图：`docs/ui/ui-chat-light-1400.png`、`ui-report-light-1400.png`、`ui-judge-light-1400.png`（暗色主题可用右上角主题按钮切换，已验证）。
+
+实现：`static/ui.css` 是唯一样式表（token-only `var(--…)`，无 raw hex、无 `transition: all`）；`static/app.js`（主题、搜索、分段、盲标 reveal、trace 跳转、快捷键、toast）；`static/i18n.js`（EN→ZH 字典 + 动态模式）；像素画 SVG 图标在 `app.py` 的 `_px()` 里生成。
 
 ## 目录
 
@@ -96,7 +98,7 @@ config/gate.toml      门禁阈值（规则，无加权综合分）
 docs/                 roadmap.md、error_taxonomy.md、ui/ 截图
 experiments/          run_e2.py、run_e3_adversarial.py
 scripts/build_tasks.py 任务集生成脚本
-tests/                51 个 pytest
+tests/                53 个 pytest
 ```
 
 ## 关键设计

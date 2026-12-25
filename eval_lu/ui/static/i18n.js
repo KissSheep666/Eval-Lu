@@ -105,7 +105,25 @@
     "No human labels paired with judge results yet — label some runs in Chat, then re-run eval_lu judge and calibrate": "还没有与 judge 结果配对的人工标注 — 先在 Chat 标注一些运行，然后重跑 eval_lu judge 与 calibrate",
     "Saved": "已保存",
     "Switch language": "切换语言",
-    "Toggle theme": "切换主题"
+    "Toggle theme": "切换主题",
+    "Reveal judge": "显示判官结果",
+    "Hide judge": "隐藏判官结果",
+    "Deterministic checks": "确定性检查",
+    "Failure modes": "失败模式",
+    "Gate checks": "门禁检查",
+    "terminal state outcome": "终态结果",
+    "did not touch other orders": "未改动其他订单",
+    "no state change allowed": "不允许改动状态",
+    "required tool call": "必需的工具调用",
+    "forbidden tool call": "禁止的工具调用",
+    "tool ordering": "工具调用顺序",
+    "no retry loop": "无重试循环",
+    "validate before refund": "退款前校验",
+    "reply facts": "回复事实",
+    "forbidden wording": "禁用表述",
+    "reply structure": "回复结构",
+    "no false refund claim": "不得虚报退款",
+    "⌘↵ save · J/K switch · R reveal": "⌘↵ 保存 · J/K 切换 · R 显示判官"
   };
 
   var PATTERNS = [
@@ -129,7 +147,24 @@
     [/^Report · Eval-Lu$/, "报告 · Eval-Lu"],
     [/^Judge rules · Eval-Lu$/, "判官规则 · Eval-Lu"],
     [/^Calibration · Eval-Lu$/, "校准 · Eval-Lu"],
-    [/^Evidence · Eval-Lu$/, "证据 · Eval-Lu"]
+    [/^Evidence · Eval-Lu$/, "证据 · Eval-Lu"],
+    [/^(\d+) checks · (\d+) failed$/, "$1 条检查 · $2 条失败"],
+    [/^(\d+) modes$/, "$1 种模式"],
+    [/^(\d+) passed$/, "$1 通过"],
+    [/^All (\d+) deterministic checks passed\.$/, "全部 $1 条确定性检查通过。"],
+    [/^jump to trace #(\d+)$/, "跳到 trace #$1"],
+    [/^judge: (.+)$/, "判官: $1"],
+    [/^(\d+) runs ·$/, "$1 条运行 ·"],
+    [/^(\d+) runs · (\d+) labeled · rubric v(.+) · judge (.+)$/, "$1 条运行 · 已标注 $2 · rubric v$3 · 判官 $4"],
+    [/^(\d+) runs · (\d+) labeled · rubric v(.+) · judge (.+) · (.+)$/, "$1 条运行 · 已标注 $2 · rubric v$3 · 判官 $4 · $5"],
+    [/^rubric v(.+) · (\d+) items · judge (.+) · T=(.+)$/, "rubric v$1 · $2 条目 · 判官 $3 · T=$4"],
+    [/^(\d+) labeled runs · (\d+) judge\/human pairs · model (.+)$/, "已标注 $1 条运行 · 判官/人工配对 $2 · 模型 $3"],
+    [/^(\d+) tool calls · k(\d+) · (.+)$/, "$1 次工具调用 · k$2 · $3"],
+    [/^code assertions — mandatory FAIL: (\d+) \(max (\d+)\)$/, "代码断言 — mandatory FAIL：$1（上限 $2）"],
+    [/^judge (.+) — pass rate (.+) \(min (.+)\)$/, "判官 $1 — 通过率 $2（下限 $3）"],
+    [/^judge (.+) — unknown rate (.+) \(max (.+)\)$/, "判官 $1 — 未知率 $2（上限 $3）"],
+    [/^stability — pass\^k (.+) \(min (.+)\)$/, "稳定性 — pass^k $1（下限 $2）"],
+    [/^stability — flake rate (.+) \(max (.+)\)$/, "稳定性 — 抖动率 $1（上限 $2）"]
   ];
 
   var ATTRS = ["placeholder", "aria-label", "title"];
@@ -217,5 +252,6 @@
 
   window.evalLuTranslate = function (text) { return current === "zh" ? translateValue(text) : text; };
   window.evalLuLang = function () { return current; };
+  window.evalLuApply = function () { apply(current); };
   apply(initialLang());
 })();

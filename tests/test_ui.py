@@ -26,6 +26,33 @@ def ui_env(tmp_path):
     (runs / "evidence.jsonl").write_text(
         json.dumps(ev.to_dict(), ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    (runs / "verdicts.jsonl").write_text(
+        json.dumps(
+            {
+                "run_id": ev.run_id,
+                "assertion_id": f"{ev.task_id}:trace:00",
+                "result": "FAIL",
+                "scope": "trace",
+                "evidence_refs": ["trace:seq=0"],
+                "detail": "no call to validate_refund",
+            },
+            ensure_ascii=False,
+        )
+        + chr(10),
+        encoding="utf-8",
+    )
+    rep_dir = tmp_path / "report"
+    rep_dir.mkdir(exist_ok=True)
+    (rep_dir / "report.json").write_text(
+        json.dumps(
+            {
+                "code": {"mandatory_fail": 1},
+                "stability": {"groups": 1, "k": 1, "pass_all_rate": 0.0, "pass_any_rate": 1.0, "flake_rate": 0.0},
+                "judge": None,
+            }
+        ),
+        encoding="utf-8",
+    )
     rubric = tmp_path / "rubric.json"
     rubric.write_text((ROOT / "data" / "rubric.json").read_text(encoding="utf-8"), encoding="utf-8")
     labels = tmp_path / "labels.jsonl"
@@ -145,3 +172,19 @@ def test_language_toggle_assets_are_present(ui_env):
     text = js.data.decode("utf-8")
     assert "Save & next" in text and "保存并下一个" in text
     assert "Edit the rules" not in text  # dictionary only, no logic drift
+
+
+def test_chat_has_deterministic_checks_and_blind_judge_toggle(ui_env):
+    client, tmp_path, run_id, _ = ui_env
+    body = client.get("/").data.decode("utf-8")
+    assert 'id="revealJudgeBtn"' in body and 'aria-pressed="false"' in body
+    assert "Deterministic checks" in body
+    assert 'data-jump-seq="0"' in body
+    assert 'data-seq="0"' in body
+
+
+def test_report_has_gate_checklist_and_failure_modes(ui_env):
+    client, tmp_path, run_id, _ = ui_env
+    body = client.get("/report").data.decode("utf-8")
+    assert "Gate checks" in body and "gate-row fail" in body
+    assert "Failure modes" in body and "cluster-row" in body
